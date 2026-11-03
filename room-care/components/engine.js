@@ -2,6 +2,7 @@
 // backed by the /api routes. Every value from the server is escaped before it is
 // placed in HTML.
 import { ROLES, DEPTS, CATS, PRIORITIES, STATUSES, guessCat } from '../lib/constants';
+import { translate } from '../lib/i18n';
 
 const DAY = 864e5;
 const TAB_LABEL = { staff: 'Staff', overview: 'Overview', rooms: 'Rooms', tickets: 'Tickets', queue: 'Queue', inspect: 'Turnover', log: 'Log' };
@@ -24,6 +25,8 @@ export function start(app, mode) {
     addStaff: null, pinEdit: null, forceFull: false
   };
 
+  try { S.lang = localStorage.getItem('rc-lang') === 'es' ? 'es' : 'en'; } catch (e) { S.lang = 'en'; }
+  const langBtn = (cls = 'btn small ghost') => `<button type="button" class="${cls} lang-toggle" data-act="lang" aria-label="${S.lang === 'es' ? 'Switch to English' : 'Cambiar a español'}" data-user>${S.lang === 'es' ? 'English' : 'Español'}</button>`;
   const MQ = window.matchMedia('(max-width:700px)');
   S.mobile = MQ.matches;
   const onMQ = e => { S.mobile = e.matches; render(); };
@@ -45,7 +48,7 @@ export function start(app, mode) {
   const rmCell = r => `<span class="rm${isArea(r) ? ' area' : ''}">${esc(r)}</span>`;
   // Maintenance on a phone: one screen of active tickets; comment or mark done only.
   const fieldMode = () => simple() && role() === 'maintenance';
-  const canSwitch = () => (role() === 'manager' || role() === 'maintenance') && st.properties.length > 1;
+  const canSwitch = () => role() !== 'frontdesk' && st.properties.length > 1;
   const simple = () => S.mobile && !S.forceFull;
   const tabsFor = () => (simple() ? ROLES[role()].mobile : ROLES[role()].tabs);
   const seesAll = () => role() === 'frontdesk' || role() === 'manager';
@@ -69,9 +72,11 @@ export function start(app, mode) {
     if (!alive) return;
     if (mode === 'app' && st && !tabsFor().includes(S.tab)) S.tab = tabsFor()[0];
     app.innerHTML = mode === 'login' ? login() : st ? shell() : '<div class="loading"><span><span class="spin"></span>Loading</span></div>';
+    document.documentElement.lang = S.lang;
+    translate(app, S.lang);
     if (S.focusCm) { const ta = document.getElementById('cm-body'); if (ta && !S.mobile) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } S.focusCm = false; }
     if (S.toast) {
-      const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = S.toast; app.appendChild(t);
+      const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = S.toast; app.appendChild(t); translate(t, S.lang);
       clearTimeout(toastTimer); toastTimer = setTimeout(() => { S.toast = ''; t.remove(); }, 2600);
     }
   }
@@ -82,7 +87,7 @@ export function start(app, mode) {
   function login() {
     const saved = ls.get('rc-name');
     const card = inner => `<div class="login-page"><div></div><div class="wrap login"><form class="login-card" data-form="login" autocomplete="off" novalidate>
-      <div class="wordmark">Stay Santa Rosa</div><h1>Room Care</h1>${inner}</form></div></div>`;
+      <div class="login-lang">${langBtn('btn small')}</div><div class="wordmark">Stay Santa Rosa</div><h1>Room Care</h1>${inner}</form></div></div>`;
     if (S.choose) return card(`<p class="sub">Your name and PIN open more than one dashboard. Which one?</p>
       <div class="choose">${S.choose.map(c => `<button type="button" class="btn" data-act="pickPortal" data-v="${c.staffId}">${esc(c.label)}</button>`).join('')}</div>
       ${S.loginErr ? `<p class="err" role="alert">${esc(S.loginErr)}</p>` : ''}
@@ -112,7 +117,7 @@ export function start(app, mode) {
     return `<header class="bar"><div class="wrap">
       <div class="bar-top">
         <div class="brand"><small>Stay Santa Rosa</small><div class="brand-row"><h1>${esc(st.property.name)}</h1><span class="portal-tag">${R.label}</span></div></div>
-        <div class="who"><span class="uname muted">${esc(st.me.name)}</span>${S.mobile ? `<button class="btn small ghost" data-act="viewMode">${simple() ? 'Full view' : 'Simple view'}</button>` : ''}
+        <div class="who"><span class="uname muted" data-user>${esc(st.me.name)}</span>${langBtn()}
           <button class="btn small ghost" data-act="logout">Sign out</button></div>
       </div>
       ${tabsFor().length < 2 ? '' : `<nav class="tabs" role="tablist" aria-label="Sections">${tabsFor().map(t => `<button class="tab" role="tab" data-act="tab" data-v="${t}" aria-selected="${S.tab === t}">${TAB_LABEL[t]}${(t === 'tickets' || t === 'queue') && activeCount() ? `<span class="count">${activeCount()}</span>` : ''}</button>`).join('')}</nav>`}
@@ -153,7 +158,7 @@ export function start(app, mode) {
     <div class="ov">
       <section class="panel"><div class="panel-h"><h3>Needs attention</h3><span class="muted" style="font-size:13px">Urgent, high, out of order, or unassigned over 24h</span></div>
         <div class="ov-list">${attn.slice(0, 8).map(t => `<button class="ov-row" data-act="ticket" data-v="${t.id}">${rmCell(t.room)}
-          <span class="t">${esc(t.title)}<small>${DEPTS[t.dept]} · ${t.assignedTo ? esc(t.assignedTo) : 'Unassigned'} · ${ago(t.createdAt)}</small></span>
+          <span class="t"><span data-user>${esc(t.title)}</span><small>${DEPTS[t.dept]} · ${t.assignedTo ? esc(t.assignedTo) : 'Unassigned'} · ${ago(t.createdAt)}</small></span>
           <span class="actions" style="gap:4px">${t.ooo ? '<span class="pill p-bad">OOO</span>' : ''}${prioPill(t.priority)}</span></button>`).join('') || '<div class="empty">Nothing urgent right now.</div>'}</div></section>
       <section class="panel full-only"><div class="panel-h"><h3>By department</h3><button class="btn small ghost" data-act="tab" data-v="tickets">All tickets</button></div>
         <div class="tbl-wrap"><table><thead><tr><th></th>${byDept.map(b => `<th>${DEPTS[b.k]}</th>`).join('')}</tr></thead><tbody>
@@ -235,7 +240,7 @@ export function start(app, mode) {
     if (!list.length) return '<div class="empty">No tickets here.</div>';
     return list.map(t => `<button class="trow" data-act="ticket" data-v="${t.id}">
       <span class="num c-id muted" style="font-size:13px">${esc(t.code)}</span>${rmCell(t.room)}
-      <span class="ttl">${esc(t.title)}<small>${esc(t.reportedBy)}${fieldMode() ? ` · ${ago(t.createdAt)}` : t.assignedTo ? ` · assigned ${esc(t.assignedTo)}` : ' · unassigned'}${t.notes.length ? ` · ${t.notes.length} repl${t.notes.length > 1 ? 'ies' : 'y'}` : ''}</small></span>
+      <span class="ttl"><span data-user>${esc(t.title)}</span><small>${esc(t.reportedBy)}${fieldMode() ? ` · ${ago(t.createdAt)}` : t.assignedTo ? ` · assigned ${esc(t.assignedTo)}` : ' · unassigned'}${t.notes.length ? ` · ${t.notes.length} repl${t.notes.length > 1 ? 'ies' : 'y'}` : ''}</small></span>
       <span class="pls">${seesAll() ? deptPill(t.dept) : '<span></span>'}${prioPill(t.priority)}${statPill(t.status)}</span>
       <span class="muted c-age" style="font-size:12px;text-align:right">${ago(t.createdAt)}</span></button>`).join('');
   }
@@ -356,7 +361,7 @@ export function start(app, mode) {
           <div style="display:grid;gap:10px"><span class="eyebrow">${seesAll() ? 'All tickets' : DEPTS[role()] + ' tickets'} for ${isArea(r) ? esc(r.toLowerCase()) : 'this room'} · ${feed.length}</span>
             <div class="feed">${feed.map(t => `<button class="cmt" data-act="ticket" data-v="${t.id}">
               <div class="cmt-h"><b>${esc(t.reportedBy)}</b><span class="muted">${roleLabel(t.reportedRole)} · ${fmt(t.createdAt)}</span></div>
-              <p>${esc(t.desc)}</p>
+              <p data-user>${esc(t.desc)}</p>
               <div class="cmt-f"><span class="num muted" style="font-size:12px">${esc(t.code)}</span>${seesAll() ? deptPill(t.dept) : ''}${prioPill(t.priority)}${statPill(t.status)}${t.notes.length ? `<span class="muted" style="font-size:13px">${t.notes.length} repl${t.notes.length > 1 ? 'ies' : 'y'}</span>` : ''}</div>
             </button>`).join('') || `<span class="muted">No tickets for ${isArea(r) ? 'this area' : 'this room'} yet.</span>`}</div></div>
         </div></aside>`;
@@ -364,13 +369,13 @@ export function start(app, mode) {
     const t = findTicket(D.id); if (!t) return '';
     const work = role() === t.dept || role() === 'manager';
     return `<div class="scrim" data-act="close"></div><aside class="drawer" role="dialog" aria-modal="true" aria-label="Ticket ${esc(t.code)}">
-      <div class="drawer-h"><div><span class="eyebrow">${esc(t.code)} · ${esc(where(t.room))}</span><h2>${esc(t.title)}</h2></div><button class="btn small" data-act="close">Close</button></div>
+      <div class="drawer-h"><div><span class="eyebrow">${esc(t.code)} · ${esc(where(t.room))}</span><h2 data-user>${esc(t.title)}</h2></div><button class="btn small" data-act="close">Close</button></div>
       <div class="drawer-b">
         <div class="actions">${deptPill(t.dept)}${prioPill(t.priority)}${statPill(t.status)}<span class="pill p-neutral">${esc(t.category)}</span>${t.ooo ? '<span class="pill p-bad">Out of order</span>' : ''}</div>
         <div class="muted" style="font-size:14px">${fieldMode() ? `Reported ${ago(t.createdAt)}` : t.assignedTo ? `Assigned to ${esc(t.assignedTo)}` : 'Unassigned'}${t.closedAt ? ` · closed ${fmt(t.closedAt)}` : ''}</div>
         <div class="feed">
-          <div class="cmt"><div class="cmt-h"><b>${esc(t.reportedBy)}</b><span class="muted">${roleLabel(t.reportedRole)} · ${fmt(t.createdAt)}</span></div><p>${esc(t.desc)}</p></div>
-          ${t.notes.map(n => `<div class="cmt reply ${n.change ? 'upd' : ''}"><div class="cmt-h"><b>${esc(n.by)}</b><span class="muted">${roleLabel(n.role)} · ${fmt(n.at)}</span></div>${n.change ? `<span class="eyebrow" style="color:var(--accent)">${esc(n.change)}</span>` : ''}${n.text ? `<p>${esc(n.text)}</p>` : ''}</div>`).join('')}
+          <div class="cmt"><div class="cmt-h"><b>${esc(t.reportedBy)}</b><span class="muted">${roleLabel(t.reportedRole)} · ${fmt(t.createdAt)}</span></div><p data-user>${esc(t.desc)}</p></div>
+          ${t.notes.map(n => `<div class="cmt reply ${n.change ? 'upd' : ''}"><div class="cmt-h"><b>${esc(n.by)}</b><span class="muted">${roleLabel(n.role)} · ${fmt(n.at)}</span></div>${n.change ? `<span class="eyebrow" style="color:var(--accent)">${esc(n.change)}</span>` : ''}${n.text ? `<p data-user>${esc(n.text)}</p>` : ''}</div>`).join('')}
         </div>
         ${work && fieldMode() ? `<form class="composer" data-form="mcomment">
           <label class="f">Comment<textarea id="up-note" maxlength="2000" placeholder="What you found, what you did, parts needed"></textarea></label>
@@ -440,6 +445,7 @@ export function start(app, mode) {
       case 'goRooms': S.tab = 'rooms'; S.filter = 'all'; S.toast = 'Tap a room to write its ticket'; break;
       case 'areaTicket': if (!(st.areas || []).length) { S.toast = 'No property areas set up yet. Run the property-areas SQL update.'; break; } openRoom(st.areas[0]); break;
       case 'noop': return;
+      case 'lang': S.lang = S.lang === 'es' ? 'en' : 'es'; try { localStorage.setItem('rc-lang', S.lang); } catch (e) {} break;
       case 'inspHist': {
         const room = v; S.drawer = { type: 'insp', room, data: null, sel: 0 }; render();
         api(`/api/inspections?room=${encodeURIComponent(room)}`).then(d => { if (S.drawer?.type === 'insp' && S.drawer.room === room) { S.drawer.data = d; render(); } })
@@ -470,7 +476,7 @@ export function start(app, mode) {
     else if (el.dataset.mk) { S.insp.mk[el.dataset.mk] = el.checked; }
     else if (el.id === 'cm-ooo') { S.cmOoo = el.checked; }
     else if (el.id === 'cm-area' && S.drawer) { S.drawer.id = el.value; render(); }
-    else if (el.id === 'as-portal' && S.addStaff) { S.addStaff.portal = el.value; if (el.value === 'maintenance' && st.properties.length > 1) { S.addStaff.where = 'both'; render(); } }
+    else if (el.id === 'as-portal' && S.addStaff) { S.addStaff.portal = el.value; if ((el.value === 'maintenance' || el.value === 'housekeeping') && st.properties.length > 1) { S.addStaff.where = 'both'; render(); } }
     else if (el.id === 'as-where' && S.addStaff) { S.addStaff.where = el.value; }
   }
   function onInput(e) {

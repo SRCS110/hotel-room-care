@@ -355,3 +355,7 @@ td.rm.area{font-size:11px}
 .changed{border:1px solid color-mix(in srgb,var(--bad) 35%,var(--line));background:var(--bad-soft);padding:12px 14px;display:grid;gap:6px;font-size:14px}
 .sheet-row{grid-template-columns:minmax(0,1fr) auto!important}
 @media (max-width:480px){.sheet-row{grid-template-columns:minmax(0,1fr) auto!important}}
+
+/* ---- Language toggle ---- */
+.login-lang{justify-self:end;margin:-18px -8px -6px 0}
+.lang-toggle{white-space:nowrap}

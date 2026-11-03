@@ -61,7 +61,7 @@ curl -s  https://staff.staysantarosa.com/robots.txt                 # expect: Di
 - No staff names are shown before sign-in.
 
 ## Maintenance on a phone
-On a phone, Maintenance sees a single screen: the active tickets for the current hotel, urgent first, with the hotel toggle above. Opening a ticket gives two actions: **Post comment** and **Mark done**. Mark done also saves anything typed in the comment box. There's no accepting or assigning tickets. **Full view** in the header still opens Rooms, Inspect and Log if needed.
+On a phone, Maintenance sees a single screen: the active tickets for the current hotel, urgent first, with the hotel toggle above. Opening a ticket gives two actions: **Post comment** and **Mark done**. Mark done also saves anything typed in the comment box. There's no accepting or assigning tickets. On a computer, Maintenance still has the full Queue, Rooms, Turnover and Log tabs.
 
 ## Turnover inspections
 - The Turnover tab has 26 checks in four groups: **Linens & amenities** (robes, extra blanket, pillows, towels, hangers, hair dryer, iron, coffee, toiletries, remote), **Works & present**, **Clean** and **Damage**. Each check is marked OK, Issue or N/A, and an issue can have a short note.
@@ -84,6 +84,9 @@ On a phone, Maintenance sees a single screen: the active tickets for the current
 
 For now this only captures messages. Room features (last guest stay, occupied/vacant, rooms due for turnover) get built once real messages show what Stayntouch sends.
 
+## English / Español
+Every screen has an **English / Español** button in the header, and on the sign-in page. Each person's choice is remembered on their own device. Text that staff write, such as ticket descriptions and comments, isn't translated. To add or change a translation, edit `lib/i18n.js`.
+
 ## How the security works
 - **PIN check.** PINs are stored as bcrypt hashes and checked on the server. After 5 wrong tries, that login is locked for 15 minutes. A manager can clear the lock by resetting the PIN.
 - **Session.** A correct PIN sets a signed, HTTP-only cookie that lasts 12 hours, so staff sign in once per shift.
@@ -93,7 +96,7 @@ For now this only captures messages. Room features (last guest stay, occupied/va
 
 ## Everyday changes
 - **Change the property areas.** In Supabase, go to **Table Editor > rooms** and filter `kind = area`. Rename, add or delete rows for each hotel, using `floor = 0` and `kind = area`. Only delete areas that have no tickets yet.
-- **Maintenance at both hotels.** Maintenance staff switch hotels with the toggle at the top of every screen. If someone doesn't have a login at the other hotel yet, it's created automatically with the same name and PIN. A PIN reset applies at both hotels.
+- **Maintenance and Housekeeping at both hotels.** Maintenance and Housekeeping staff switch hotels with the toggle at the top of every screen. If someone doesn't have a login at the other hotel yet, it's created automatically with the same name and PIN. A PIN reset applies at both hotels.
 - **Edit the inspection checklist.** In Supabase, go to **Table Editor > checklist_items**. Change labels or `sort`, or set `active = false` to retire an item. Changes appear in the app immediately.
 - **Add a hotel.** Insert a row into `properties` and its rooms into `rooms`.
 - **Hold staff accountable.** Every ticket, comment, status change and inspection is saved with the staff member and time, in `ticket_comments` and `activity_log`.

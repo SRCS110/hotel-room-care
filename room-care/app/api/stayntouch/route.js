@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import { db, q } from '@/lib/db';
 import { NextResponse } from 'next/server';
+import { sanitize } from '@/lib/sanitize';
 
 export const dynamic = 'force-dynamic';
 export const fetchCache = 'force-no-store';
@@ -33,12 +34,17 @@ function verify(raw, headers) {
 export async function POST(req) {
   const raw = await req.text();
   if (raw.length > MAX_BYTES) return NextResponse.json({ ok: false }, { status: 413 });
-  const headers = {};
-  req.headers.forEach((v, k) => { if (!/cookie|authorization/i.test(k)) headers[k] = v; });
-  let payload; try { payload = JSON.parse(raw); } catch { payload = { raw: raw.slice(0, 5000) }; }
-  const event = payload?.event || payload?.event_type || payload?.type || payload?.action || headers['x-event'] || headers['x-event-type'] || null;
+  const all = {};
+  req.headers.forEach((v, k) => { all[k] = v; });
+  const verified = verify(raw, all);
+  // Keep only technical headers: no cookies, auth, IP addresses or the signature value itself.
+  const headers = Object.fromEntries(Object.entries(all).filter(([k]) => /^(content-type|user-agent|x-event|x-event-type|x-webhook|x-request-id)/i.test(k)));
+  headers.signature_headers = Object.keys(all).filter(k => /sign|hmac/i.test(k)).join(',');
+  let parsed = null; try { parsed = JSON.parse(raw); } catch {}
+  const { kept, dropped } = parsed ? sanitize(parsed) : { kept: { unparsed: true, bytes: raw.length }, dropped: [] };
+  const event = kept.event || kept.event_type || kept.type || kept.action || all['x-event'] || all['x-event-type'] || null;
   try {
-    await q(db().from('stayntouch_events').insert({ verified: verify(raw, headers), event: event ? String(event).slice(0, 120) : null, headers, payload }));
+    await q(db().from('stayntouch_events').insert({ verified, event: event ? String(event).slice(0, 120) : null, headers, payload: kept, dropped_fields: dropped }));
     // Trim old messages occasionally
     if (Math.random() < 0.05) {
       const cut = await q(db().from('stayntouch_events').select('id').order('id', { ascending: false }).range(KEEP, KEEP));
