@@ -51,11 +51,15 @@ export async function GET() {
       me: { id: me.id, name: me.name, portal: me.portal },
       property: { id: prop.id, name: prop.name, prefix: prop.prefix, perFloor: prop.per_floor },
       properties,
+      // Hotels this person can switch to (managers: all; staff: where they have an active login)
+      myProperties: me.portal === 'manager' ? properties.map(p => p.id)
+        : [...new Set(staffAll.filter(x => x.active && x.portal === me.portal && x.name === me.name).map(x => x.property_id))],
       rooms: rooms.filter(r => r.kind !== 'area').map(r => r.number),
       areas: rooms.filter(r => r.kind === 'area').map(r => r.number),
       oooRooms: [...new Set(ooo.map(o => roomNo[o.room_id]))],
       checklist: groups,
       staff: staffAll.filter(x => x.property_id === prop.id && (me.portal === 'manager' || x.active)).map(x => ({
+        otherHotels: staffAll.filter(o => o.id !== x.id && o.active && o.portal === x.portal && o.name === x.name && o.property_id !== prop.id).map(o => o.property_id),
         id: x.id, name: x.name, portal: x.portal, active: x.active,
         locked: !!(x.locked_until && new Date(x.locked_until) > new Date()),
         addedBy: x.created_by ? nm(x.created_by) : 'Setup', addedAt: ms(x.created_at)

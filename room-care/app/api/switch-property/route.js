@@ -6,7 +6,7 @@ export const dynamic = 'force-dynamic';
 export const fetchCache = 'force-no-store';
 export const revalidate = 0;
 
-// Managers, Maintenance and Housekeeping work across both hotels and can switch between them.
+// Managers can switch to any hotel. Maintenance and Housekeeping can switch only to hotels a manager has given them access to.
 export async function POST(req) {
   if (!sameOrigin(req)) return fail('Bad request.', 400);
   const s = await requireSession(['manager', 'maintenance', 'housekeeping']); if (s.error) return s.error;
@@ -17,15 +17,10 @@ export async function POST(req) {
     if (s.me.portal === 'manager') {
       return setSessionCookie(json({ ok: true, property: p.name }), await newSessionToken(s.me, p.id));
     }
-    // Maintenance / Housekeeping: use this person's login at the other hotel, so tickets they take
-    // are assigned to the right hotel's record. Create it (same name and PIN) if missing.
-    const rows = await q(db().from('staff').select('id,active').eq('property_id', p.id).eq('portal', s.me.portal).eq('name', s.me.name).limit(1));
-    let target = rows[0];
-    if (target && !target.active) return fail(`Your ${p.name} login is turned off. Ask a manager.`, 403);
-    if (!target) {
-      const mine = await q(db().from('staff').select('pin_hash').eq('id', s.me.id).limit(1));
-      [target] = await q(db().from('staff').insert({ property_id: p.id, name: s.me.name, portal: s.me.portal, pin_hash: mine[0].pin_hash, created_by: s.me.id }).select('id'));
-    }
+    // Staff: only hotels where a manager has given this person an active login.
+    const rows = await q(db().from('staff').select('id').eq('property_id', p.id).eq('portal', s.me.portal).eq('name', s.me.name).eq('active', true).limit(1));
+    const target = rows[0];
+    if (!target) return fail(`You don't have access to ${p.name}. Ask a manager.`, 403);
     return setSessionCookie(json({ ok: true, property: p.name }), await newSessionToken({ id: target.id }, p.id));
   } catch (e) { console.error(e); return fail(`Could not switch hotels. ${setupHint(e)}`, 500); }
 }

@@ -359,3 +359,5 @@ td.rm.area{font-size:11px}
 /* ---- Language toggle ---- */
 .login-lang{justify-self:end;margin:-18px -8px -6px 0}
 .lang-toggle{white-space:nowrap}
+.hotels-cell{display:grid;gap:4px;justify-items:start}
+.srow{grid-template-columns:minmax(0,1.4fr) 130px 110px 210px auto}
