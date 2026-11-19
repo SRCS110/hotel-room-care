@@ -15,6 +15,7 @@ It is built to live at a private address such as `staff.staysantarosa.com`. It i
 | `next.config.js`, `public/robots.txt`, `app/layout.js` | Keep the site out of Google: a `noindex` header on every response, a `Disallow: /` robots file, and a robots meta tag. |
 
 ## Updating an existing install
+- **Nov 9 update (Daily log and Linen):** run `supabase/migrations/006_daily_log_and_linen.sql` once in the Supabase SQL Editor, then deploy.
 - **Oct 30 update (turnover inspection and inspection history):** run `supabase/migrations/003_turnover_inspection.sql`, then `supabase/migrations/004_inspection_history.sql`, once each in the Supabase SQL Editor. Then deploy the new code.
 - **Oct 29 update (property tickets and the Maintenance hotel toggle):** run `supabase/migrations/002_property_areas.sql` once in the Supabase SQL Editor, then deploy the new code. A fresh install doesn't need this, because `schema.sql` already includes it.
 
@@ -59,6 +60,7 @@ curl -s  https://staff.staysantarosa.com/robots.txt                 # expect: Di
 - Staff who work at both hotels open the hotel they used last.
 - If a person has the same name and PIN in two portals, they're asked which dashboard to open.
 - No staff names are shown before sign-in.
+- Browsers and password managers don't save or fill in PINs. The 4th digit only signs in when someone actually types it, so signing out on a shared device never signs the last person back in.
 
 ## Maintenance on a phone
 On a phone, Maintenance sees a single screen: the active tickets for the current hotel, urgent first, with the hotel toggle above. Opening a ticket gives two actions: **Post comment** and **Mark done**. Mark done also saves anything typed in the comment box. There's no accepting or assigning tickets, for any department. On a computer, Maintenance still has the full Queue, Rooms, Turnover and Log tabs.
@@ -86,6 +88,24 @@ For now this only captures messages. Room features (last guest stay, occupied/va
 
 ## Tickets: no accepting or assigning
 Maintenance and Housekeeping work tickets with two actions: **comment** and **Mark done** (or **Reopen** a finished one). There's no "Take it", no assigning, and no Mine/Unassigned filters. Managers can still change status, priority, category, department and out-of-order on any ticket.
+
+## Daily log (Front Desk and managers)
+- This replaces the daily log email. It opens as Front Desk's main screen, and managers find it on the **Daily log** tab.
+- **Each day** has Arrivals, Departures and Stayovers, plus the same sections as the email: Event, Guest Request, Staff Concerns, AM Summary, PM Summary and NA Summary. Each note can have a room number. Guest Requests and Staff Concerns have a checkbox that marks them **Completed by [name]**.
+- **Future notes:** pick any future date with the date picker or the arrows and add a note. It shows on that day's log. **Upcoming notes** lists the next 60 days that already have notes.
+- **Copy as email** copies the day in the same layout as the Outlook email, for anyone who still needs it emailed.
+- Anyone on the log can tick items done. Only the person who wrote a note, or a manager, can delete it.
+
+## Linen inventory (managers only)
+- The **Linen** tab rebuilds the "Standard Linen Inventory Week Master" spreadsheet. Weeks run Friday to Thursday, and everything saves automatically.
+- **Rooms:** enter rooms to sell, departures and pickup for each day. Rooms serviced = departures + pickup.
+- **Linen needed:** rooms serviced × par, for each item and day.
+- **On hand and order estimate:**
+  1. Enter departures for the Wednesday and Thursday before the week.
+  2. Count what's on hand.
+  3. The table works out what's left over, then the order estimate (the week's need minus what's left over).
+- **New order:** enter quantities, or click **Fill from estimates**, to get the cost of each line and the total.
+- **Item settings:** change each item's par, unit price and bundle size, or add or retire items. The starting values come from the spreadsheet.
 
 ## English / Español
 Every screen has an **English / Español** button (Mexican Spanish) in the header, and on the sign-in page. Each person's choice is remembered on their own device. Text that staff write, such as ticket descriptions and comments, isn't translated. To add or change a translation, edit `lib/i18n.js`.

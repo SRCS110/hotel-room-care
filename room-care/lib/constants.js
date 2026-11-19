@@ -1,9 +1,9 @@
 // Shared by the server and the browser. No secrets here.
 export const ROLES = {
-  frontdesk:    { label: 'Front Desk',   tabs: ['rooms', 'tickets', 'log'],                         mobile: ['rooms', 'tickets'] },
+  frontdesk:    { label: 'Front Desk',   tabs: ['daily', 'rooms', 'tickets', 'log'],                mobile: ['daily', 'rooms', 'tickets'] },
   housekeeping: { label: 'Housekeeping', tabs: ['queue', 'rooms', 'inspect', 'log'],                mobile: ['queue', 'rooms', 'inspect'] },
   maintenance:  { label: 'Maintenance',  tabs: ['queue', 'rooms', 'inspect', 'log'],                mobile: ['queue'] },
-  manager:      { label: 'Manager',      tabs: ['overview', 'tickets', 'rooms', 'inspect', 'log', 'staff'], mobile: ['overview', 'tickets', 'rooms', 'inspect'] }
+  manager:      { label: 'Manager',      tabs: ['overview', 'daily', 'tickets', 'rooms', 'inspect', 'linen', 'log', 'staff'], mobile: ['overview', 'daily', 'tickets', 'rooms', 'inspect'] }
 };
 export const DEPTS = { maintenance: 'Maintenance', housekeeping: 'Housekeeping' };
 export const CATS = {
@@ -35,3 +35,13 @@ export const SESSION_COOKIE = 'rc_session';
 export const SESSION_HOURS = 12;
 export const MAX_PIN_TRIES = 5;
 export const LOCK_MINUTES = 15;
+
+// Daily log sections, in the order of the Outlook daily log email.
+export const LOG_SECTIONS = [
+  { key: 'event', label: 'Event' },
+  { key: 'guest', label: 'Guest Request', check: true },
+  { key: 'staff', label: 'Staff Concerns', check: true },
+  { key: 'am', label: 'AM Summary' },
+  { key: 'pm', label: 'PM Summary' },
+  { key: 'na', label: 'NA Summary' }
+];

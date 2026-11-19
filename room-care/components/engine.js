@@ -1,11 +1,11 @@
 // Room Care UI. Plain DOM rendering (same structure as the approved prototype),
 // backed by the /api routes. Every value from the server is escaped before it is
 // placed in HTML.
-import { ROLES, DEPTS, CATS, PRIORITIES, STATUSES, guessCat } from '../lib/constants';
+import { ROLES, DEPTS, CATS, PRIORITIES, STATUSES, guessCat, LOG_SECTIONS } from '../lib/constants';
 import { translate } from '../lib/i18n';
 
 const DAY = 864e5;
-const TAB_LABEL = { staff: 'Staff', overview: 'Overview', rooms: 'Rooms', tickets: 'Tickets', queue: 'Queue', inspect: 'Turnover', log: 'Log' };
+const TAB_LABEL = { staff: 'Staff', overview: 'Overview', daily: 'Daily log', linen: 'Linen', rooms: 'Rooms', tickets: 'Tickets', queue: 'Queue', inspect: 'Turnover', log: 'Activity' };
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ago = t => { const d = (Date.now() - t) / DAY; if (d < 1 / 24) return 'just now'; if (d < 1) return Math.round(d * 24) + 'h ago'; if (d < 2) return 'yesterday'; return Math.round(d) + 'd ago'; };
@@ -87,6 +87,7 @@ export function start(app, mode) {
 
   // One sign-in screen: name + PIN. The account decides portal and hotel.
   const ls = { get: k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }, set: (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (e) {} } };
+  const MASK_OK = (() => { try { return CSS.supports('-webkit-text-security', 'disc'); } catch (e) { return false; } })();
   function login() {
     const saved = ls.get('rc-name');
     const card = inner => `<div class="login-page"><div></div><div class="wrap login"><form class="login-card" data-form="login" autocomplete="off" novalidate>
@@ -97,8 +98,8 @@ export function start(app, mode) {
       <button type="button" class="linkish center" data-act="loginBack">Back</button>`);
     return card(`${saved ? `<div class="welcome"><span class="eyebrow">Welcome back</span><b>${esc(saved)}</b><button type="button" class="linkish" data-act="notMe">Not you?</button></div>`
         : `<p class="sub">Sign in to your dashboard</p>
-      <label class="f">Your name<input id="lg-name" type="text" autocomplete="username" autocapitalize="words" spellcheck="false" maxlength="60" placeholder="e.g. Maria L." value="${esc(S.lgName || '')}"></label>`}
-      <label class="f">PIN<input id="lg-pin" class="pin-input" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="current-password" placeholder="••••" aria-describedby="lg-help"></label>
+      <label class="f">Your name<input id="lg-name" name="rc-name-${Date.now()}" type="text" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" autocapitalize="words" spellcheck="false" maxlength="60" placeholder="e.g. Maria L." value="${esc(S.lgName || '')}"></label>`}
+      <label class="f">PIN<input id="lg-pin" name="rc-pin-${Date.now()}" class="pin-input masked" type="${MASK_OK ? 'text' : 'password'}" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" readonly onfocus="this.removeAttribute('readonly')" placeholder="••••" aria-describedby="lg-help"></label>
       ${saved ? '' : `<label class="check"><input id="lg-remember" type="checkbox" ${S.lgRemember === false ? '' : 'checked'}> Remember my name on this device</label>`}
       ${S.loginErr ? `<p class="err" role="alert">${esc(S.loginErr)}</p>` : ''}
       <button class="btn primary" type="submit">Sign in</button>
@@ -125,7 +126,7 @@ export function start(app, mode) {
       </div>
       ${tabsFor().length < 2 ? '' : `<nav class="tabs" role="tablist" aria-label="Sections">${tabsFor().map(t => `<button class="tab" role="tab" data-act="tab" data-v="${t}" aria-selected="${S.tab === t}">${TAB_LABEL[t]}${(t === 'tickets' || t === 'queue') && activeCount() ? `<span class="count">${activeCount()}</span>` : ''}</button>`).join('')}</nav>`}
     </div></header>
-    <main class="wrap ${simple() ? 'simple' : ''} ${tabsFor().length < 2 ? 'notabs' : ''}">${canSwitch() ? `<div class="toggle full hotel-toggle" role="group" aria-label="Hotel">${myHotels().map(p => `<button type="button" data-act="${p.id === st.property.id ? 'noop' : 'mgrSwitch'}" data-v="${esc(p.id)}" aria-pressed="${p.id === st.property.id}">${esc(p.name)}</button>`).join('')}</div>` : ''}${({ staff: vStaff, overview: vOverview, rooms: vRooms, tickets: vTickets, queue: vTickets, inspect: vInspect, log: vLog })[S.tab]()}</main>
+    <main class="wrap ${simple() ? 'simple' : ''} ${tabsFor().length < 2 ? 'notabs' : ''}">${canSwitch() ? `<div class="toggle full hotel-toggle" role="group" aria-label="Hotel">${myHotels().map(p => `<button type="button" data-act="${p.id === st.property.id ? 'noop' : 'mgrSwitch'}" data-v="${esc(p.id)}" aria-pressed="${p.id === st.property.id}">${esc(p.name)}</button>`).join('')}</div>` : ''}${({ daily: vDaily, linen: vLinen, staff: vStaff, overview: vOverview, rooms: vRooms, tickets: vTickets, queue: vTickets, inspect: vInspect, log: vLog })[S.tab]()}</main>
     ${S.drawer ? drawer() : ''}`;
   }
 
@@ -340,6 +341,184 @@ export function start(app, mode) {
     </div></aside>`;
   }
 
+
+  /* ---------- Dates ---------- */
+  const ymd = d => { const x = new Date(d); return new Date(x - x.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+  const addDays = (s, n) => { const d = new Date(s + 'T12:00:00'); d.setDate(d.getDate() + n); return ymd(d); };
+  const loc = () => (S.lang === 'es' ? 'es-MX' : 'en-US');
+  const dLong = s => new Date(s + 'T12:00:00').toLocaleDateString(loc(), { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+  const dShort = s => new Date(s + 'T12:00:00').toLocaleDateString(loc(), { weekday: 'short', month: 'short', day: 'numeric' });
+  const dNum = s => { const [y, m, d] = s.split('-'); return `${m}/${d}/${y}`; };
+  const friday = s => { const d = new Date(s + 'T12:00:00'); return addDays(s, -((d.getDay() + 2) % 7)); };
+  const refocus = (id, pos) => { const el = document.getElementById(id); if (el) { el.focus(); try { if (pos != null) el.setSelectionRange(pos, pos); } catch (e) {} } };
+
+  /* ---------- Daily log ---------- */
+  async function loadDaily(date) {
+    S.daily = { ...(S.daily || {}), date, data: null, err: '' }; render();
+    try { const d = await api(`/api/daily?date=${date}`); if (S.daily?.date === date) { S.daily.data = d; render(); } }
+    catch (e) { if (S.daily?.date === date) { S.daily.err = e.message; render(); } }
+  }
+  function dailyText() {
+    const D = S.daily.data, c = D.counts;
+    const lines = [`${st.property.name} Daily Log ${dNum(D.date)}`, '', 'Good Day Team!', '',
+      `Arrivals: ${c.arrivals ?? ''}   Departures: ${c.departures ?? ''}   Stayovers: ${c.stayovers ?? ''}`, ''];
+    for (const sec of LOG_SECTIONS) {
+      const es = D.entries.filter(e => e.section === sec.key);
+      lines.push(`${sec.label}:`);
+      if (sec.check || sec.key === 'event') es.forEach(e => lines.push(`• ${e.room ? e.room + ' - ' : ''}${e.body}${e.done ? ` (Completed${e.doneBy ? ' by ' + e.doneBy : ''})` : ''}`));
+      else es.forEach(e => lines.push(`${e.room ? e.room + ' - ' : ''}${e.body}`));
+      lines.push('');
+    }
+    lines.push('Sincerely,', `The ${st.property.name} Team`);
+    return lines.join('\n');
+  }
+  function vDaily() {
+    const today = ymd(Date.now());
+    if (!S.daily) { setTimeout(() => loadDaily(today)); return '<div class="loading"><span><span class="spin"></span>Loading</span></div>'; }
+    const D = S.daily.data, date = S.daily.date, future = date > today, past = date < today;
+    const dr = S.dailyDraft || (S.dailyDraft = { section: 'guest', room: '', body: '' });
+    const head = `<div class="view-head"><div><span class="eyebrow">${esc(st.property.name)} daily log · ${esc(dNum(date))}</span><h2 data-user>${esc(dLong(date))}</h2></div>
+      <div class="actions date-nav"><button class="btn small" data-act="dayGo" data-v="${addDays(date, -1)}" aria-label="Previous day">‹</button>
+        <input id="day-pick" type="date" value="${date}" aria-label="Pick a date">
+        <button class="btn small" data-act="dayGo" data-v="${addDays(date, 1)}" aria-label="Next day">›</button>
+        ${date !== today ? `<button class="btn small" data-act="dayGo" data-v="${today}">Today</button>` : ''}</div></div>`;
+    if (S.daily.err) return head + `<p class="err">${esc(S.daily.err)}</p>`;
+    if (!D) return head + '<div class="loading" style="min-height:30vh"><span><span class="spin"></span>Loading</span></div>';
+    const c = S.dailyCounts && S.dailyCounts.date === date ? S.dailyCounts : (S.dailyCounts = { date, ...D.counts });
+    const mine = e => e.byId === st.me.id || role() === 'manager';
+    const entry = (e, sec) => `<div class="log-entry ${e.done ? 'done' : ''}">
+        ${sec.check ? `<label class="check log-check"><input type="checkbox" data-done="${e.id}" ${e.done ? 'checked' : ''} aria-label="Completed"></label>` : ''}
+        <div class="log-body"><p><span data-user>${e.room ? `<b>${esc(e.room)}</b> · ` : ''}${esc(e.body)}</span>${e.done ? ` <span class="done-tag">Completed${e.doneBy ? ' by' : ''}</span>${e.doneBy ? ` <span class="done-tag" data-user>${esc(e.doneBy)}</span>` : ''}` : ''}</p>
+          <small class="muted"><span data-user>${esc(e.by)}</span> · ${ymd(e.at) < date ? `note left ${esc(dNum(ymd(e.at)))}` : fmt(e.at)}</small></div>
+        ${mine(e) ? `<button class="btn small ghost" data-act="logDel" data-v="${e.id}" aria-label="Delete note">Delete</button>` : ''}
+      </div>`;
+    return head + `
+    ${future ? '<div class="note-banner">Future date. Notes you add here will show up on this day\'s log.</div>' : ''}
+    <div class="counts">${[['arrivals', 'Arrivals'], ['departures', 'Departures'], ['stayovers', 'Stayovers']].map(([k, l]) => `<label class="f">${l}<input id="cnt-${k}" type="number" inputmode="numeric" min="0" value="${c[k] ?? ''}"></label>`).join('')}
+      <span class="muted save-state" style="font-size:13px">${S.countsState || ''}</span></div>
+    <form class="composer" data-form="logAdd">
+      <div class="chips" role="group" aria-label="Section">${LOG_SECTIONS.map(x => `<button type="button" class="chip" data-act="logSec" data-v="${x.key}" aria-pressed="${dr.section === x.key}">${x.label}</button>`).join('')}</div>
+      <div class="log-add"><label class="f">Room<input id="lg-room" type="text" maxlength="20" placeholder="Optional" value="${esc(dr.room)}"></label>
+        <label class="f">${future ? 'Note for this day' : 'Note'}<textarea id="lg-body" maxlength="2000" placeholder="${future ? 'e.g. Wedding block arriving, 12 rooms' : 'What happened or what needs follow-up'}">${esc(dr.body)}</textarea></label></div>
+      <div class="row-between"><span class="muted" style="font-size:13px">Adds to ${future ? 'the log for' : ''} ${esc(dNum(date))} as ${esc(st.me.name)}</span><button class="btn primary" type="submit">Add to log</button></div>
+    </form>
+    <div class="log-sections">${LOG_SECTIONS.map(sec => { const es = D.entries.filter(e => e.section === sec.key); return `<section class="panel log-sec"><div class="panel-h"><h3>${sec.label}</h3><span class="muted" style="font-size:13px">${es.length || ''}</span></div>
+      ${es.length ? es.map(e => entry(e, sec)).join('') : '<div class="empty" style="padding:14px 16px;text-align:left">Nothing yet</div>'}</section>`; }).join('')}</div>
+    <div class="actions"><button class="btn" data-act="logCopy">Copy as email</button>${past ? '' : ''}</div>
+    ${S.copyFallback ? `<label class="f">Copy this text<textarea id="copy-box" readonly style="min-height:240px" data-user>${esc(S.copyFallback)}</textarea></label>` : ''}
+    <section class="panel"><div class="panel-h"><h3>Upcoming notes</h3><span class="muted" style="font-size:13px">Next 60 days</span></div>
+      ${D.upcoming.length ? `<div class="ov-list">${D.upcoming.map(u => `<button class="ov-row" data-act="dayGo" data-v="${u.date}"><span class="rm" data-user>${esc(dShort(u.date))}</span><span class="t">${u.count} note${u.count > 1 ? 's' : ''}</span><span></span></button>`).join('')}</div>`
+        : '<div class="empty" style="padding:14px 16px;text-align:left">No future notes yet. Pick a future date above to leave one.</div>'}</section>`;
+  }
+  let countsTimer;
+  function saveCountsSoon() {
+    clearTimeout(countsTimer); S.countsState = 'Saving…';
+    countsTimer = setTimeout(async () => {
+      const c = S.dailyCounts;
+      try { await api('/api/daily/counts', { method: 'POST', body: { date: c.date, arrivals: c.arrivals, departures: c.departures, stayovers: c.stayovers } }); S.countsState = 'Saved'; }
+      catch (e) { S.countsState = e.message; }
+      const a = document.activeElement?.id, pos = document.activeElement?.selectionStart; render(); if (a) refocus(a, pos);
+    }, 700);
+  }
+
+  /* ---------- Linen inventory (managers) ---------- */
+  async function loadLinen(week) {
+    S.linen = { week, data: null, err: '', edit: null, items: null }; render();
+    try {
+      const d = await api(`/api/linen?week=${week}`); if (S.linen?.week !== week) return;
+      const sh = d.sheet || {};
+      S.linen.data = d;
+      S.linen.edit = {
+        days: Array.from({ length: 7 }, (_, i) => ({ rooms_to_sell: '', departures: '', pickup: '', ...((sh.days || [])[i] || {}) })),
+        preDays: Array.from({ length: 2 }, (_, i) => ({ departures: '', ...((sh.preDays || [])[i] || {}) })),
+        onHand: { ...(sh.onHand || {}) }, orderQty: { ...(sh.orderQty || {}) }, notes: sh.notes || ''
+      };
+      render();
+    } catch (e) { if (S.linen?.week === week) { S.linen.err = e.message; render(); } }
+  }
+  const nv = v => (v === '' || v === null || v === undefined ? 0 : Number(v) || 0);
+  const r0 = n => Math.round(n), r1 = n => Math.round(n * 10) / 10;
+  function linenCalc() {
+    const L = S.linen, E = L.edit, items = L.data.items.filter(i => i.active);
+    const tot = E.days.map(d => nv(d.departures) + nv(d.pickup));
+    const pre = E.preDays.reduce((a, d) => a + nv(d.departures), 0);
+    const rows = items.map(it => {
+      const daily = tot.map(t => t * it.par), week = daily.reduce((a, b) => a + b, 0);
+      const preNeed = pre * it.par, onHand = E.onHand[it.id], left = nv(onHand) - preNeed, est = week - left;
+      const qty = E.orderQty[it.id];
+      return { it, daily, week, preNeed, onHand, left, est, qty, cost: nv(qty) * it.price };
+    });
+    return { items, tot, pre, rows, total: rows.reduce((a, r) => a + r.cost, 0) };
+  }
+  const money = n => n.toLocaleString('en-US', { style: 'currency', currency: 'USD' });
+  function vLinen() {
+    if (!S.linen) { setTimeout(() => loadLinen(friday(ymd(Date.now())))); return '<div class="loading"><span><span class="spin"></span>Loading</span></div>'; }
+    const L = S.linen, w = L.week, days = Array.from({ length: 7 }, (_, i) => addDays(w, i));
+    const head = `<div class="view-head"><div><span class="eyebrow">${esc(st.property.name)} · weekly linen inventory</span><h2 data-user>${esc(dShort(w))} – ${esc(dShort(addDays(w, 6)))}</h2></div>
+      <div class="actions date-nav"><button class="btn small" data-act="weekGo" data-v="${addDays(w, -7)}" aria-label="Previous week">‹</button>
+        <button class="btn small" data-act="weekGo" data-v="${friday(ymd(Date.now()))}">This week</button>
+        <button class="btn small" data-act="weekGo" data-v="${addDays(w, 7)}" aria-label="Next week">›</button></div></div>`;
+    if (L.err) return head + `<p class="err">${esc(L.err)}</p>`;
+    if (!L.data) return head + '<div class="loading" style="min-height:30vh"><span><span class="spin"></span>Loading</span></div>';
+    const E = L.edit, C = linenCalc(), rc = L.data.roomCount || 1;
+    const inp = (id, v, cls = '') => `<input id="${id}" class="cell ${cls}" type="number" inputmode="decimal" min="0" step="any" value="${v ?? ''}">`;
+    const dayHead = `<th></th>${days.map(d => `<th data-user>${esc(dShort(d))}</th>`).join('')}<th>Total</th>`;
+    const preDates = [addDays(w, -2), addDays(w, -1)];
+    return head + `
+    <div class="row-between"><span class="muted" style="font-size:13px">${L.saveState || (L.data.sheet ? 'Saved' : 'New week. Changes save automatically.')}</span>
+      <div class="actions">${L.data.recent.length ? `<select id="lin-recent" aria-label="Saved weeks"><option value="">Saved weeks</option>${L.data.recent.map(r => `<option value="${r}" ${r === w ? 'selected' : ''}>${esc(dShort(r))}</option>`).join('')}</select>` : ''}
+      <button class="btn small" data-act="linenSettings">${S.linenSettings ? 'Hide item settings' : 'Item settings'}</button></div></div>
+    ${S.linenSettings ? linenSettings() : ''}
+    <section class="panel"><div class="panel-h"><h3>Rooms</h3><span class="muted" style="font-size:13px">Rooms serviced = departures + pickup</span></div>
+      <div class="tbl-wrap"><table class="lin"><thead><tr>${dayHead}</tr></thead><tbody>
+        <tr><td>Rooms to sell</td>${E.days.map((d, i) => `<td>${inp(`ld-${i}-rooms_to_sell`, d.rooms_to_sell)}</td>`).join('')}<td></td></tr>
+        <tr><td>Departures</td>${E.days.map((d, i) => `<td>${inp(`ld-${i}-departures`, d.departures)}</td>`).join('')}<td class="num">${E.days.reduce((a, d) => a + nv(d.departures), 0)}</td></tr>
+        <tr><td>Pickup</td>${E.days.map((d, i) => `<td>${inp(`ld-${i}-pickup`, d.pickup)}</td>`).join('')}<td class="num">${E.days.reduce((a, d) => a + nv(d.pickup), 0)}</td></tr>
+        <tr class="sum"><td>Rooms serviced</td>${C.tot.map(t => `<td class="num">${t}</td>`).join('')}<td class="num">${C.tot.reduce((a, b) => a + b, 0)}</td></tr>
+        <tr class="muted"><td>% of ${rc} rooms</td>${C.tot.map(t => `<td class="num">${Math.round(t / rc * 100)}%</td>`).join('')}<td></td></tr>
+      </tbody></table></div></section>
+    <section class="panel"><div class="panel-h"><h3>Linen needed</h3><span class="muted" style="font-size:13px">Rooms serviced × par</span></div>
+      <div class="tbl-wrap"><table class="lin"><thead><tr><th>Item</th><th>Par</th>${days.map(d => `<th data-user>${esc(dShort(d))}</th>`).join('')}<th>Week</th></tr></thead><tbody>
+        ${C.rows.map(r => `<tr><td>${esc(r.it.name)}</td><td class="num muted">${r.it.par}</td>${r.daily.map(v => `<td class="num">${r0(v)}</td>`).join('')}<td class="num"><b>${r0(r.week)}</b></td></tr>`).join('')}
+      </tbody></table></div></section>
+    <section class="panel"><div class="panel-h"><h3>On hand and order estimate</h3><span class="muted" style="font-size:13px">Count on hand, then subtract what the departures before the week will use</span></div>
+      <div class="pre-days">${preDates.map((d, i) => `<label class="f">Departures ${esc(dShort(d))}${inp(`lp-${i}`, E.preDays[i].departures)}</label>`).join('')}<div class="kv">Before the week<span class="num">${C.pre} rooms</span></div></div>
+      <div class="tbl-wrap"><table class="lin"><thead><tr><th>Item</th><th>On hand</th><th>Used before week</th><th>Left over</th><th>Week need</th><th>Order estimate</th></tr></thead><tbody>
+        ${C.rows.map(r => `<tr><td>${esc(r.it.name)}</td><td>${inp(`lo-${r.it.id}`, r.onHand)}${r.it.bundle && nv(r.onHand) ? `<small class="muted bund">${r1(nv(r.onHand) / r.it.bundle)} bundle${r1(nv(r.onHand) / r.it.bundle) === 1 ? '' : 's'}</small>` : ''}</td>
+          <td class="num">${r0(r.preNeed)}</td><td class="num ${r.left < 0 ? 'neg' : ''}">${r0(r.left)}</td><td class="num">${r0(r.week)}</td><td class="num"><b>${r.est > 0 ? Math.ceil(r.est) : 0}</b>${r.est <= 0 ? ' <small class="muted">enough</small>' : ''}</td></tr>`).join('')}
+      </tbody></table></div></section>
+    <section class="panel"><div class="panel-h"><h3>New order</h3><button class="btn small" data-act="linenUseEst">Fill from estimates</button></div>
+      <div class="tbl-wrap"><table class="lin"><thead><tr><th>Item</th><th>Order qty</th><th>Unit price</th><th>Cost</th></tr></thead><tbody>
+        ${C.rows.map(r => `<tr><td>${esc(r.it.name)}</td><td>${inp(`lq-${r.it.id}`, r.qty)}</td><td class="num">${money(r.it.price)}</td><td class="num">${money(r.cost)}</td></tr>`).join('')}
+        <tr class="sum"><td>Total</td><td></td><td></td><td class="num"><b>${money(C.total)}</b></td></tr>
+      </tbody></table></div></section>
+    <label class="f">Notes<textarea id="lin-notes" maxlength="2000" placeholder="Vendor, delivery day, anything unusual this week">${esc(E.notes)}</textarea></label>`;
+  }
+  function linenSettings() {
+    const items = S.linen.items || (S.linen.items = S.linen.data.items.map(i => ({ ...i })));
+    return `<section class="panel"><div class="panel-h"><h3>Item settings</h3><span class="muted" style="font-size:13px">Par = pieces per room serviced</span></div>
+      <div class="tbl-wrap"><table class="lin"><thead><tr><th>Item</th><th>Par</th><th>Unit price</th><th>Per bundle</th><th>Active</th></tr></thead><tbody>
+      ${items.map((it, k) => `<tr><td><input id="li-${k}-name" class="cell wide" type="text" maxlength="40" value="${esc(it.name)}"></td>
+        <td><input id="li-${k}-par" class="cell" type="number" step="any" min="0" value="${it.par}"></td>
+        <td><input id="li-${k}-price" class="cell" type="number" step="any" min="0" value="${it.price}"></td>
+        <td><input id="li-${k}-bundle" class="cell" type="number" min="0" value="${it.bundle ?? ''}"></td>
+        <td><input id="li-${k}-active" type="checkbox" ${it.active ? 'checked' : ''} aria-label="Active"></td></tr>`).join('')}
+      </tbody></table></div>
+      <div class="actions" style="padding:12px 16px"><button class="btn small" data-act="linenAddItem">Add item</button><button class="btn small primary" data-act="linenSaveItems">Save items</button></div></section>`;
+  }
+  let linenTimer;
+  function saveLinenSoon() {
+    clearTimeout(linenTimer); S.linen.saveState = 'Saving…';
+    const week = S.linen.week;
+    linenTimer = setTimeout(async () => {
+      if (S.linen?.week !== week) return;
+      const E = S.linen.edit;
+      try { await api('/api/linen', { method: 'PUT', body: { week, ...E } }); if (S.linen?.week === week) { S.linen.saveState = 'Saved'; if (!S.linen.data.sheet) S.linen.data.sheet = {}; } }
+      catch (e) { if (S.linen?.week === week) S.linen.saveState = e.message; }
+      const a = document.activeElement?.id, pos = document.activeElement?.selectionStart; render(); if (a) refocus(a, pos);
+    }, 800);
+  }
+
   function drawer() {
     const D = S.drawer;
     if (D.type === 'insp') return inspDrawer(D);
@@ -425,7 +604,7 @@ export function start(app, mode) {
     const b = e.target.closest('[data-act]'); if (!b || b.tagName === 'SELECT') return;
     const a = b.dataset.act, v = b.dataset.v;
     switch (a) {
-      case 'tab': S.tab = v; S.drawer = null; window.scrollTo(0, 0); break;
+      case 'tab': S.tab = v; S.drawer = null; window.scrollTo(0, 0); if (v === 'daily' && S.daily) { loadDaily(S.daily.date); return; } if (v === 'linen' && S.linen) { loadLinen(S.linen.week); return; } break;
       case 'filter': S.filter = v; break;
       case 'tFilter': S.tFilter = v; break;
       case 'room': openRoom(v); break;
@@ -452,6 +631,21 @@ export function start(app, mode) {
       case 'goRooms': S.tab = 'rooms'; S.filter = 'all'; S.toast = 'Tap a room to write its ticket'; break;
       case 'areaTicket': if (!(st.areas || []).length) { S.toast = 'No property areas set up yet. Run the property-areas SQL update.'; break; } openRoom(st.areas[0]); break;
       case 'noop': return;
+      case 'dayGo': S.copyFallback = ''; return loadDaily(v);
+      case 'logSec': S.dailyDraft.section = v; break;
+      case 'logDel': return run(async () => { await api(`/api/daily/${v}`, { method: 'DELETE' }); const d = await api(`/api/daily?date=${S.daily.date}`); S.daily.data = d; S.toast = 'Note deleted'; }, b);
+      case 'logCopy': {
+        const text = dailyText();
+        const done = () => { S.copyFallback = ''; toast('Copied. Paste it into your email.'); };
+        try { navigator.clipboard.writeText(text).then(done, () => { S.copyFallback = text; render(); document.getElementById('copy-box')?.select(); }); }
+        catch (e) { S.copyFallback = text; render(); document.getElementById('copy-box')?.select(); }
+        return;
+      }
+      case 'weekGo': return loadLinen(friday(v));
+      case 'linenSettings': S.linenSettings = !S.linenSettings; if (!S.linenSettings && S.linen) S.linen.items = null; break;
+      case 'linenAddItem': S.linen.items.push({ id: null, name: '', par: 0, price: 0, bundle: null, active: true }); break;
+      case 'linenSaveItems': return run(async () => { await api('/api/linen/items', { method: 'PUT', body: { items: S.linen.items.filter(i => i.name.trim()) } }); const wk = S.linen.week; S.linenSettings = false; await loadLinen(wk); S.toast = 'Linen items saved'; }, b);
+      case 'linenUseEst': { const C = linenCalc(); C.rows.forEach(r => { S.linen.edit.orderQty[r.it.id] = r.est > 0 ? Math.ceil(r.est) : 0; }); saveLinenSoon(); break; }
       case 'lang': S.lang = S.lang === 'es' ? 'en' : 'es'; try { localStorage.setItem('rc-lang', S.lang); } catch (e) {} break;
       case 'inspHist': {
         const room = v; S.drawer = { type: 'insp', room, data: null, sel: 0 }; render();
@@ -482,6 +676,10 @@ export function start(app, mode) {
     else if (el.dataset.act === 'logType') { S.logType = el.value; render(); }
     else if (el.dataset.mk) { S.insp.mk[el.dataset.mk] = el.checked; }
     else if (el.id === 'cm-ooo') { S.cmOoo = el.checked; }
+    else if (el.id === 'day-pick' && el.value) { S.copyFallback = ''; loadDaily(el.value); }
+    else if (el.id === 'lin-recent' && el.value) { loadLinen(el.value); }
+    else if (/^li-\d+-active$/.test(el.id) && S.linen?.items) { S.linen.items[+el.id.split('-')[1]].active = el.checked; }
+    else if (el.dataset.done) { const id = el.dataset.done, on = el.checked; run(async () => { await api(`/api/daily/${id}`, { method: 'PATCH', body: { done: on } }); S.daily.data = await api(`/api/daily?date=${S.daily.date}`); }); }
     else if (el.id === 'cm-area' && S.drawer) { S.drawer.id = el.value; render(); }
     else if (el.id === 'as-portal' && S.addStaff) { S.addStaff.portal = el.value; }
     else if (el.id === 'as-where' && S.addStaff) { S.addStaff.where = el.value; }
@@ -490,8 +688,22 @@ export function start(app, mode) {
     const id = e.target.id;
     if (S.addStaff && (id === 'as-name' || id === 'as-pin')) S.addStaff[id === 'as-name' ? 'name' : 'pin'] = e.target.value;
     if (id === 'cm-body') S.cmDraft = e.target.value;
+    if (id === 'lg-body' && S.dailyDraft) S.dailyDraft.body = e.target.value;
+    if (id === 'lg-room' && S.dailyDraft) S.dailyDraft.room = e.target.value;
+    if (/^cnt-/.test(id) && S.dailyCounts) { S.dailyCounts[id.slice(4)] = e.target.value; saveCountsSoon(); }
+    if (S.linen?.edit) {
+      const E = S.linen.edit, v = e.target.value; let hit = true, m;
+      if ((m = id.match(/^ld-(\d)-(\w+)$/))) E.days[+m[1]][m[2]] = v;
+      else if ((m = id.match(/^lp-(\d)$/))) E.preDays[+m[1]].departures = v;
+      else if ((m = id.match(/^lo-(\d+)$/))) E.onHand[m[1]] = v;
+      else if ((m = id.match(/^lq-(\d+)$/))) E.orderQty[m[1]] = v;
+      else if (id === 'lin-notes') E.notes = v;
+      else hit = false;
+      if (hit) { saveLinenSoon(); if (id !== 'lin-notes') { const pos = e.target.selectionStart; render(); refocus(id, pos); } }
+      if ((m = id.match(/^li-(\d+)-(name|par|price|bundle)$/)) && S.linen.items) S.linen.items[+m[1]][m[2]] = m[2] === 'name' ? v : v;
+    }
     if (id === 'lg-name') S.lgName = e.target.value;
-    if (id === 'lg-pin') { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4); if (e.target.value.length === 4 && (ls.get('rc-name') || document.getElementById('lg-name')?.value.trim())) e.target.form.requestSubmit(); }
+    if (id === 'lg-pin') { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4); if (e.isTrusted && e.inputType === 'insertText' && e.target.value.length === 4 && (ls.get('rc-name') || document.getElementById('lg-name')?.value.trim())) e.target.form.requestSubmit(); }
     if (e.target.dataset.note) S.insp.notes[e.target.dataset.note] = e.target.value;
   }
   function onKey(e) { if (e.key === 'Escape' && S.drawer) { S.drawer = null; render(); } }
@@ -521,6 +733,14 @@ export function start(app, mode) {
         const r = await api('/api/inspections', { method: 'POST', body: { room: I.room, results } });
         S.toast = `Room ${I.room} turnover saved${r.issues ? `, ${r.issues} issue${r.issues > 1 ? 's' : ''} noted` : ', all OK'}`;
         S.insp = null; await reload();
+      }, btn);
+    }
+    if (f === 'logAdd') {
+      const dr = S.dailyDraft, body = $('lg-body').value.trim(); dr.room = $('lg-room').value.trim();
+      if (!body) { S.toast = 'Write the note first.'; render(); $('lg-body')?.focus(); return; }
+      return run(async () => {
+        await api('/api/daily', { method: 'POST', body: { date: S.daily.date, section: dr.section, room: dr.room, body } });
+        dr.body = ''; dr.room = ''; S.daily.data = await api(`/api/daily?date=${S.daily.date}`); S.toast = 'Added to the log';
       }, btn);
     }
     if (f === 'mcomment') {

@@ -99,6 +99,16 @@ const ES = {
   "Turning off access keeps the person's name on past tickets and in the log. Resetting a PIN also clears a lockout.": 'Al dar de baja a alguien, su nombre se queda en reportes anteriores y en la bitácora. Cambiar el NIP también lo desbloquea.',
   'Enter a name.': 'Escribe un nombre.', 'PIN must be exactly 4 digits.': 'El NIP debe tener 4 números.', 'PIN must be 4 digits': 'El NIP debe tener 4 números',
   'Urgent, high priority or out of order': 'Urgentes, prioridad alta o fuera de servicio', 'Hotels': 'Hoteles', 'All hotels': 'Todos los hoteles', 'This hotel only': 'Solo este hotel', 'Reported': 'Reportado',
+  'Daily log': 'Bitácora diaria', 'Activity': 'Movimientos', 'Linen': 'Blancos', 'Event': 'Evento', 'Guest Request': 'Peticiones de huéspedes', 'Staff Concerns': 'Pendientes del personal',
+  'AM Summary': 'Resumen AM', 'PM Summary': 'Resumen PM', 'NA Summary': 'Resumen de auditoría (NA)', 'Arrivals': 'Llegadas', 'Departures': 'Salidas', 'Stayovers': 'Ocupados',
+  'Note': 'Nota', 'Note for this day': 'Nota para este día', 'Optional': 'Opcional', 'Add to log': 'Agregar a la bitácora', 'Copy as email': 'Copiar como correo',
+  'Nothing yet': 'Nada todavía', 'Upcoming notes': 'Notas próximas', 'Next 60 days': 'Próximos 60 días', 'Today': 'Hoy', 'Completed': 'Listo', 'Completed by': 'Hecho por',
+  'No future notes yet. Pick a future date above to leave one.': 'Todavía no hay notas a futuro. Escoge una fecha más adelante para dejar una.',
+  "Future date. Notes you add here will show up on this day's log.": 'Fecha futura. Las notas que agregues aquí aparecerán en la bitácora de ese día.',
+  'What happened or what needs follow-up': 'Qué pasó o qué hay que darle seguimiento', 'e.g. Wedding block arriving, 12 rooms': 'ej. Llega grupo de boda, 12 cuartos',
+  'Delete': 'Borrar', 'Note deleted': 'Nota borrada', 'Added to the log': 'Agregado a la bitácora', 'Saving…': 'Guardando…', 'Saved': 'Guardado',
+  'Copied. Paste it into your email.': 'Copiado. Pégalo en tu correo.', 'Copy this text': 'Copia este texto', 'Write the note first.': 'Primero escribe la nota.',
+  'Previous day': 'Día anterior', 'Next day': 'Día siguiente', 'Pick a date': 'Escoge una fecha', 'Delete note': 'Borrar nota',
   'Sections': 'Secciones', 'All tickets': 'Todos los reportes', 'Switch to English': 'Switch to English', 'Activity type': 'Tipo de movimiento', 'Priority ': 'Prioridad'
 };
 
@@ -147,6 +157,10 @@ const PATTERNS = [
   [/^(.+): can now use (.+)$/, (m, n, h) => `${n} ya puede entrar a ${h}`],
   [/^(.+): no longer has access to (.+)$/, (m, n, h) => `${n} ya no tiene acceso a ${h}`],
   [/^You don't have access to (.+)\. Ask a manager\.$/, (m, h) => `No tienes acceso a ${h}. Pídeselo a un gerente.`],
+  [/^(.+) daily log · (.+)$/, (m, h, d) => `Bitácora diaria de ${h} · ${d}`],
+  [/^Adds to (the log for )?(.+) as (.+)$/, (m, f, d, n) => `Se agrega a la bitácora del ${d} como ${n}`],
+  [/^note left (.+)$/, (m, d) => `nota dejada el ${d}`],
+  [/^(\d+) notes?$/, (m, n) => `${n} nota${n === '1' ? '' : 's'}`],
   [/^Now at (.+)$/, (m, h) => `Ahora estás en ${h}`],
   [/^(.+) sent to (Maintenance|Housekeeping)$/, (m, c, d) => `Reporte ${c} enviado a ${tr(d)}`],
   [/^(.+) updated$/, (m, c) => `Reporte ${c} actualizado`],
