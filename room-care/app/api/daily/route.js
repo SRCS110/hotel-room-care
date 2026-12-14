@@ -23,7 +23,11 @@ function tidy(doc) {
 function parse(body) {
   if (!body) return tidy({});
   try { return tidy(JSON.parse(body)); }
-  catch { return tidy({ sections: { [DAILY_SECTIONS[0].key]: esc(body).replace(/\n/g, '<br>') } }); } // older plain-text notes
+  catch {
+    // Older plain-text notes: drop the old heading template, keep anything someone actually wrote.
+    const blank = !String(body).replace(/(Arrivals|Departures|Stayovers|Events|Staff Concerns|Guest Request|AM Summary|PM Summary|NA Summary):/g, '').trim();
+    return tidy(blank ? {} : { sections: { [DAILY_SECTIONS[0].key]: esc(body).replace(/\n/g, '<br>') } });
+  }
 }
 
 export async function GET(req) {
