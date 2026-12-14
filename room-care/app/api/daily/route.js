@@ -7,6 +7,7 @@ export const fetchCache = 'force-no-store';
 export const revalidate = 0;
 
 const ROLES = ['frontdesk', 'manager'];
+const TEMPLATE = 'Arrivals:      Departures:      Stayovers:\n\nEvents:\n\nStaff Concerns:\n\nGuest Request:\n\nAM Summary:\n\nPM Summary:\n\nNA Summary:\n';
 const isDate = d => /^\d{4}-\d{2}-\d{2}$/.test(String(d || ''));
 
 // One day's notepad for the current hotel.
@@ -18,7 +19,7 @@ export async function GET(req) {
     const row = (await q(db().from('daily_notes').select('body,updated_by,updated_at').eq('property_id', s.property).eq('log_date', date).limit(1)))[0];
     let by = '';
     if (row?.updated_by) by = (await q(db().from('staff').select('name').eq('id', row.updated_by).limit(1)))[0]?.name || '';
-    return json({ date, body: row?.body || '', by, at: row?.updated_at ? new Date(row.updated_at).getTime() : null });
+    return json({ date, body: row ? row.body : TEMPLATE, by, at: row?.updated_at ? new Date(row.updated_at).getTime() : null });
   } catch (e) { console.error(e); return fail(`Could not load the daily log. ${setupHint(e)}`, 500); }
 }
 
