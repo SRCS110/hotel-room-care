@@ -78,7 +78,7 @@ On a phone, Maintenance sees a single screen: the active tickets for the current
 Maintenance and Housekeeping work tickets with two actions: **comment** and **Mark done** (or **Reopen** a finished one). There's no "Take it", no assigning, and no Mine/Unassigned filters. Managers can still change status, priority, category, department and out-of-order on any ticket.
 
 ## Daily log (Front Desk and managers)
-- A plain notepad for each day, per hotel. Type and it saves on its own; the line under it shows who saved last.
+- Each day has Arrivals, Departures and Stayovers, then a section for Events, Staff Concerns, Guest Request, AM, PM and NA Summary. Text can be bold, italic, highlighted or bulleted (Cmd/Ctrl+B and +I work too). It saves on its own; the line at the bottom shows who saved last.
 - Use the arrows or the date picker to open another day, including future days for reminders.
 - Setup: run `supabase/migrations/008_daily_notes.sql` once in the Supabase SQL Editor.
 

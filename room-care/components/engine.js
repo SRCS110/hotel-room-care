@@ -1,7 +1,7 @@
 // Room Care UI. Plain DOM rendering (same structure as the approved prototype),
 // backed by the /api routes. Every value from the server is escaped before it is
 // placed in HTML.
-import { ROLES, DEPTS, CATS, PRIORITIES, STATUSES, guessCat } from '../lib/constants';
+import { ROLES, DEPTS, CATS, PRIORITIES, STATUSES, guessCat, DAILY_SECTIONS } from '../lib/constants';
 import { translate } from '../lib/i18n';
 
 const DAY = 864e5;
@@ -352,7 +352,7 @@ export function start(app, mode) {
   const friday = s => { const d = new Date(s + 'T12:00:00'); return addDays(s, -((d.getDay() + 2) % 7)); };
   const refocus = (id, pos) => { const el = document.getElementById(id); if (el) { el.focus(); try { if (pos != null) el.setSelectionRange(pos, pos); } catch (e) {} } };
 
-  /* ---------- Daily log (a notepad per day) ---------- */
+  /* ---------- Daily log: counts + a formatted note per section ---------- */
   async function loadDaily(date) {
     clearTimeout(noteTimer);
     S.daily = { date, data: null, err: '', state: '' }; render();
@@ -370,20 +370,51 @@ export function start(app, mode) {
         ${date !== today ? `<button class="btn small" data-act="dayGo" data-v="${today}">Today</button>` : ''}</div></div>`;
     if (S.daily.err) return head + `<p class="err">${esc(S.daily.err)}</p>`;
     if (!D) return head + '<div class="loading" style="min-height:30vh"><span><span class="spin"></span>Loading</span></div>';
-    const last = D.by ? `Last saved by ${D.by}${D.at ? ' · ' + fmt(D.at) : ''}` : '';
-    return head + `<textarea id="daily-note" class="notepad" maxlength="20000" placeholder="Write anything for this day…" data-user>${esc(D.body)}</textarea>
-      <div class="muted save-state" id="note-state" style="font-size:13px" data-user>${esc(S.daily.state || last)}</div>`;
+    const doc = D.doc, last = D.by ? `Last saved by ${D.by}${D.at ? ' · ' + fmt(D.at) : ''}` : '';
+    const tool = (f, label, inner) => `<button type="button" class="fmt-btn" data-fmt="${f}" aria-label="${label}" title="${label}">${inner}</button>`;
+    return head + `
+    <div class="daily-bar">
+      <div class="counts">${[['arrivals', 'Arrivals'], ['departures', 'Departures'], ['stayovers', 'Stayovers']].map(([k, l]) => `<label class="f">${l}<input id="cnt-${k}" type="number" inputmode="numeric" min="0" value="${esc(doc.counts[k] ?? '')}"></label>`).join('')}</div>
+      <div class="fmt-bar" role="toolbar" aria-label="Formatting">${tool('bold', 'Bold', '<b>B</b>')}${tool('italic', 'Italic', '<i>I</i>')}${tool('mark', 'Highlight', '<mark>H</mark>')}${tool('list', 'Bullet points', '• List')}</div>
+    </div>
+    <div class="daily-secs">${DAILY_SECTIONS.map(sec => `<section class="panel daily-sec"><div class="panel-h"><h3>${sec.label}</h3></div>
+      <div class="rte" id="sec-${sec.key}" contenteditable="true" role="textbox" aria-multiline="true" aria-label="${sec.label}" data-sec="${sec.key}" data-user>${doc.sections[sec.key] || ''}</div></section>`).join('')}</div>
+    <div class="muted save-state" id="note-state" style="font-size:13px" data-user>${esc(S.daily.state || last)}</div>`;
   }
-  let noteTimer;
-  function saveNoteSoon(text) {
+  let noteTimer, lastRange = null;
+  function saveNoteSoon() {
     const date = S.daily.date, el = () => document.getElementById('note-state');
-    S.daily.data.body = text; S.daily.state = 'Saving…'; if (el()) el().textContent = S.daily.state;
+    S.daily.state = 'Saving…'; if (el()) el().textContent = S.daily.state;
     clearTimeout(noteTimer);
     noteTimer = setTimeout(async () => {
-      try { await api('/api/daily', { method: 'PUT', body: { date, body: text } }); if (S.daily?.date === date) S.daily.state = 'Saved'; }
+      try { await api('/api/daily', { method: 'PUT', body: { date, doc: S.daily.data.doc } }); if (S.daily?.date === date) S.daily.state = 'Saved'; }
       catch (e) { if (S.daily?.date === date) S.daily.state = e.message; }
       if (S.daily?.date === date && el()) el().textContent = S.daily.state;
     }, 800);
+  }
+  function editorOf(node) { const n = node && (node.nodeType === 1 ? node : node.parentElement); return n?.closest?.('.rte') || null; }
+  function syncSection(ed) { if (ed && S.daily?.data) { S.daily.data.doc.sections[ed.dataset.sec] = ed.innerHTML; saveNoteSoon(); } }
+  function applyFormat(f) {
+    const sel = window.getSelection();
+    if ((!sel.rangeCount || !editorOf(sel.anchorNode)) && lastRange && document.contains(lastRange.startContainer)) {
+      editorOf(lastRange.startContainer)?.focus(); sel.removeAllRanges(); sel.addRange(lastRange);
+    }
+    const ed = sel.rangeCount ? editorOf(sel.anchorNode) : null; if (!ed) { toast('Tap into a section first.'); return; }
+    try { document.execCommand('styleWithCSS', false, false); } catch (e) {}
+    if (f === 'bold') document.execCommand('bold');
+    else if (f === 'italic') document.execCommand('italic');
+    else if (f === 'list') document.execCommand('insertUnorderedList');
+    else if (f === 'mark') {
+      const r = sel.getRangeAt(0), start = r.startContainer.nodeType === 1 ? r.startContainer : r.startContainer.parentElement;
+      const m = start.closest('mark');
+      if (m && ed.contains(m)) { const p = m.parentNode; while (m.firstChild) p.insertBefore(m.firstChild, m); p.removeChild(m); p.normalize(); }
+      else if (!r.collapsed) {
+        const mk = document.createElement('mark'); mk.appendChild(r.extractContents()); r.insertNode(mk);
+        mk.querySelectorAll('mark').forEach(x => { while (x.firstChild) x.parentNode.insertBefore(x.firstChild, x); x.remove(); });
+        sel.removeAllRanges(); const nr = document.createRange(); nr.selectNodeContents(mk); sel.addRange(nr);
+      } else { toast('Select some text to highlight.'); return; }
+    }
+    syncSection(ed);
   }
 
   /* ---------- Linen inventory (managers) ---------- */
@@ -643,7 +674,8 @@ export function start(app, mode) {
     const id = e.target.id;
     if (S.addStaff && (id === 'as-name' || id === 'as-pin')) S.addStaff[id === 'as-name' ? 'name' : 'pin'] = e.target.value;
     if (id === 'cm-body') S.cmDraft = e.target.value;
-    if (id === 'daily-note' && S.daily?.data) saveNoteSoon(e.target.value);
+    if (/^cnt-/.test(id) && S.daily?.data) { S.daily.data.doc.counts[id.slice(4)] = e.target.value; saveNoteSoon(); }
+    if (e.target.classList?.contains('rte')) syncSection(e.target);
     if (S.linen?.edit) {
       const E = S.linen.edit, v = e.target.value; let hit = true, m;
       if ((m = id.match(/^ld-(\d)-(\w+)$/))) E.days[+m[1]][m[2]] = v;
@@ -711,6 +743,18 @@ export function start(app, mode) {
   }
 
   app.addEventListener('click', onClick);
+  // Formatting buttons act on the selected text: keep focus on desktop, and remember the selection for phones.
+  const fmtDown = e => { if (e.target.closest?.('[data-fmt]')) e.preventDefault(); };
+  const fmtClick = e => { const b = e.target.closest?.('[data-fmt]'); if (b) applyFormat(b.dataset.fmt); };
+  const rtePaste = e => { if (!e.target.closest?.('.rte')) return; e.preventDefault(); document.execCommand('insertText', false, e.clipboardData.getData('text/plain')); };
+  const rteKeys = e => {
+    if (!e.target.closest?.('.rte') || !(e.metaKey || e.ctrlKey)) return;
+    const k = e.key.toLowerCase(); if (k === 'b' || k === 'i') { e.preventDefault(); applyFormat(k === 'b' ? 'bold' : 'italic'); }
+  };
+  const rteSel = () => { const sel = window.getSelection(); if (sel.rangeCount && editorOf(sel.anchorNode)) lastRange = sel.getRangeAt(0).cloneRange(); };
+  app.addEventListener('mousedown', fmtDown); app.addEventListener('click', fmtClick);
+  app.addEventListener('paste', rtePaste); app.addEventListener('keydown', rteKeys);
+  document.addEventListener('selectionchange', rteSel);
   app.addEventListener('change', onChange);
   app.addEventListener('input', onInput);
   app.addEventListener('submit', onSubmit);
@@ -719,7 +763,7 @@ export function start(app, mode) {
   // Keep the board fresh: quiet refresh every 60s while nobody is typing or in a panel.
   function poll() {
     pollTimer = setTimeout(async () => {
-      const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '');
+      const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '') || !!document.activeElement?.isContentEditable;
       if (mode === 'app' && st && !busy && !S.drawer && S.tab !== 'inspect' && S.tab !== 'staff' && !typing && document.visibilityState === 'visible') {
         try { await reload(); render(); } catch (e) {}
       }
@@ -753,6 +797,9 @@ export function start(app, mode) {
     alive = false; clearTimeout(pollTimer); clearTimeout(toastTimer);
     app.removeEventListener('click', onClick); app.removeEventListener('change', onChange);
     app.removeEventListener('input', onInput); app.removeEventListener('submit', onSubmit);
+    app.removeEventListener('mousedown', fmtDown); app.removeEventListener('click', fmtClick);
+    app.removeEventListener('paste', rtePaste); app.removeEventListener('keydown', rteKeys);
+    document.removeEventListener('selectionchange', rteSel);
     document.removeEventListener('keydown', onKey);
     document.removeEventListener('visibilitychange', onVisible);
     try { MQ.removeEventListener('change', onMQ); } catch (e) {}
