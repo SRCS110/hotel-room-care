@@ -1,7 +1,7 @@
 // Room Care UI. Plain DOM rendering (same structure as the approved prototype),
 // backed by the /api routes. Every value from the server is escaped before it is
 // placed in HTML.
-import { ROLES, DEPTS, CATS, PRIORITIES, STATUSES, guessCat, LOG_SECTIONS } from '../lib/constants';
+import { ROLES, DEPTS, CATS, PRIORITIES, STATUSES, guessCat } from '../lib/constants';
 import { translate } from '../lib/i18n';
 
 const DAY = 864e5;
@@ -352,31 +352,17 @@ export function start(app, mode) {
   const friday = s => { const d = new Date(s + 'T12:00:00'); return addDays(s, -((d.getDay() + 2) % 7)); };
   const refocus = (id, pos) => { const el = document.getElementById(id); if (el) { el.focus(); try { if (pos != null) el.setSelectionRange(pos, pos); } catch (e) {} } };
 
-  /* ---------- Daily log ---------- */
+  /* ---------- Daily log (a notepad per day) ---------- */
   async function loadDaily(date) {
-    S.daily = { ...(S.daily || {}), date, data: null, err: '' }; render();
+    clearTimeout(noteTimer);
+    S.daily = { date, data: null, err: '', state: '' }; render();
     try { const d = await api(`/api/daily?date=${date}`); if (S.daily?.date === date) { S.daily.data = d; render(); } }
     catch (e) { if (S.daily?.date === date) { S.daily.err = e.message; render(); } }
-  }
-  function dailyText() {
-    const D = S.daily.data, c = D.counts;
-    const lines = [`${st.property.name} Daily Log ${dNum(D.date)}`, '', 'Good Day Team!', '',
-      `Arrivals: ${c.arrivals ?? ''}   Departures: ${c.departures ?? ''}   Stayovers: ${c.stayovers ?? ''}`, ''];
-    for (const sec of LOG_SECTIONS) {
-      const es = D.entries.filter(e => e.section === sec.key);
-      lines.push(`${sec.label}:`);
-      if (sec.check || sec.key === 'event') es.forEach(e => lines.push(`• ${e.room ? e.room + ' - ' : ''}${e.body}${e.done ? ` (Completed${e.doneBy ? ' by ' + e.doneBy : ''})` : ''}`));
-      else es.forEach(e => lines.push(`${e.room ? e.room + ' - ' : ''}${e.body}`));
-      lines.push('');
-    }
-    lines.push('Sincerely,', `The ${st.property.name} Team`);
-    return lines.join('\n');
   }
   function vDaily() {
     const today = ymd(Date.now());
     if (!S.daily) { setTimeout(() => loadDaily(today)); return '<div class="loading"><span><span class="spin"></span>Loading</span></div>'; }
-    const D = S.daily.data, date = S.daily.date, future = date > today, past = date < today;
-    const dr = S.dailyDraft || (S.dailyDraft = { section: 'guest', room: '', body: '' });
+    const D = S.daily.data, date = S.daily.date;
     const head = `<div class="view-head"><div><span class="eyebrow">${esc(st.property.name)} daily log · ${esc(dNum(date))}</span><h2 data-user>${esc(dLong(date))}</h2></div>
       <div class="actions date-nav"><button class="btn small" data-act="dayGo" data-v="${addDays(date, -1)}" aria-label="Previous day">‹</button>
         <input id="day-pick" type="date" value="${date}" aria-label="Pick a date">
@@ -384,41 +370,20 @@ export function start(app, mode) {
         ${date !== today ? `<button class="btn small" data-act="dayGo" data-v="${today}">Today</button>` : ''}</div></div>`;
     if (S.daily.err) return head + `<p class="err">${esc(S.daily.err)}</p>`;
     if (!D) return head + '<div class="loading" style="min-height:30vh"><span><span class="spin"></span>Loading</span></div>';
-    const c = S.dailyCounts && S.dailyCounts.date === date ? S.dailyCounts : (S.dailyCounts = { date, ...D.counts });
-    const mine = e => e.byId === st.me.id || role() === 'manager';
-    const entry = (e, sec) => `<div class="log-entry ${e.done ? 'done' : ''}">
-        ${sec.check ? `<label class="check log-check"><input type="checkbox" data-done="${e.id}" ${e.done ? 'checked' : ''} aria-label="Completed"></label>` : ''}
-        <div class="log-body"><p><span data-user>${e.room ? `<b>${esc(e.room)}</b> · ` : ''}${esc(e.body)}</span>${e.done ? ` <span class="done-tag">Completed${e.doneBy ? ' by' : ''}</span>${e.doneBy ? ` <span class="done-tag" data-user>${esc(e.doneBy)}</span>` : ''}` : ''}</p>
-          <small class="muted"><span data-user>${esc(e.by)}</span> · ${ymd(e.at) < date ? `note left ${esc(dNum(ymd(e.at)))}` : fmt(e.at)}</small></div>
-        ${mine(e) ? `<button class="btn small ghost" data-act="logDel" data-v="${e.id}" aria-label="Delete note">Delete</button>` : ''}
-      </div>`;
-    return head + `
-    ${future ? '<div class="note-banner">Future date. Notes you add here will show up on this day\'s log.</div>' : ''}
-    <div class="counts">${[['arrivals', 'Arrivals'], ['departures', 'Departures'], ['stayovers', 'Stayovers']].map(([k, l]) => `<label class="f">${l}<input id="cnt-${k}" type="number" inputmode="numeric" min="0" value="${c[k] ?? ''}"></label>`).join('')}
-      <span class="muted save-state" style="font-size:13px">${S.countsState || ''}</span></div>
-    <form class="composer" data-form="logAdd">
-      <div class="chips" role="group" aria-label="Section">${LOG_SECTIONS.map(x => `<button type="button" class="chip" data-act="logSec" data-v="${x.key}" aria-pressed="${dr.section === x.key}">${x.label}</button>`).join('')}</div>
-      <div class="log-add"><label class="f">Room<input id="lg-room" type="text" maxlength="20" placeholder="Optional" value="${esc(dr.room)}"></label>
-        <label class="f">${future ? 'Note for this day' : 'Note'}<textarea id="lg-body" maxlength="2000" placeholder="${future ? 'e.g. Wedding block arriving, 12 rooms' : 'What happened or what needs follow-up'}">${esc(dr.body)}</textarea></label></div>
-      <div class="row-between"><span class="muted" style="font-size:13px">Adds to ${future ? 'the log for' : ''} ${esc(dNum(date))} as ${esc(st.me.name)}</span><button class="btn primary" type="submit">Add to log</button></div>
-    </form>
-    <div class="log-sections">${LOG_SECTIONS.map(sec => { const es = D.entries.filter(e => e.section === sec.key); return `<section class="panel log-sec"><div class="panel-h"><h3>${sec.label}</h3><span class="muted" style="font-size:13px">${es.length || ''}</span></div>
-      ${es.length ? es.map(e => entry(e, sec)).join('') : '<div class="empty" style="padding:14px 16px;text-align:left">Nothing yet</div>'}</section>`; }).join('')}</div>
-    <div class="actions"><button class="btn" data-act="logCopy">Copy as email</button>${past ? '' : ''}</div>
-    ${S.copyFallback ? `<label class="f">Copy this text<textarea id="copy-box" readonly style="min-height:240px" data-user>${esc(S.copyFallback)}</textarea></label>` : ''}
-    <section class="panel"><div class="panel-h"><h3>Upcoming notes</h3><span class="muted" style="font-size:13px">Next 60 days</span></div>
-      ${D.upcoming.length ? `<div class="ov-list">${D.upcoming.map(u => `<button class="ov-row" data-act="dayGo" data-v="${u.date}"><span class="rm" data-user>${esc(dShort(u.date))}</span><span class="t">${u.count} note${u.count > 1 ? 's' : ''}</span><span></span></button>`).join('')}</div>`
-        : '<div class="empty" style="padding:14px 16px;text-align:left">No future notes yet. Pick a future date above to leave one.</div>'}</section>`;
+    const last = D.by ? `Last saved by ${D.by}${D.at ? ' · ' + fmt(D.at) : ''}` : '';
+    return head + `<textarea id="daily-note" class="notepad" maxlength="20000" placeholder="Write anything for this day…" data-user>${esc(D.body)}</textarea>
+      <div class="muted save-state" id="note-state" style="font-size:13px" data-user>${esc(S.daily.state || last)}</div>`;
   }
-  let countsTimer;
-  function saveCountsSoon() {
-    clearTimeout(countsTimer); S.countsState = 'Saving…';
-    countsTimer = setTimeout(async () => {
-      const c = S.dailyCounts;
-      try { await api('/api/daily/counts', { method: 'POST', body: { date: c.date, arrivals: c.arrivals, departures: c.departures, stayovers: c.stayovers } }); S.countsState = 'Saved'; }
-      catch (e) { S.countsState = e.message; }
-      const a = document.activeElement?.id, pos = document.activeElement?.selectionStart; render(); if (a) refocus(a, pos);
-    }, 700);
+  let noteTimer;
+  function saveNoteSoon(text) {
+    const date = S.daily.date, el = () => document.getElementById('note-state');
+    S.daily.data.body = text; S.daily.state = 'Saving…'; if (el()) el().textContent = S.daily.state;
+    clearTimeout(noteTimer);
+    noteTimer = setTimeout(async () => {
+      try { await api('/api/daily', { method: 'PUT', body: { date, body: text } }); if (S.daily?.date === date) S.daily.state = 'Saved'; }
+      catch (e) { if (S.daily?.date === date) S.daily.state = e.message; }
+      if (S.daily?.date === date && el()) el().textContent = S.daily.state;
+    }, 800);
   }
 
   /* ---------- Linen inventory (managers) ---------- */
@@ -631,16 +596,7 @@ export function start(app, mode) {
       case 'goRooms': S.tab = 'rooms'; S.filter = 'all'; S.toast = 'Tap a room to write its ticket'; break;
       case 'areaTicket': if (!(st.areas || []).length) { S.toast = 'No property areas set up yet. Run the property-areas SQL update.'; break; } openRoom(st.areas[0]); break;
       case 'noop': return;
-      case 'dayGo': S.copyFallback = ''; return loadDaily(v);
-      case 'logSec': S.dailyDraft.section = v; break;
-      case 'logDel': return run(async () => { await api(`/api/daily/${v}`, { method: 'DELETE' }); const d = await api(`/api/daily?date=${S.daily.date}`); S.daily.data = d; S.toast = 'Note deleted'; }, b);
-      case 'logCopy': {
-        const text = dailyText();
-        const done = () => { S.copyFallback = ''; toast('Copied. Paste it into your email.'); };
-        try { navigator.clipboard.writeText(text).then(done, () => { S.copyFallback = text; render(); document.getElementById('copy-box')?.select(); }); }
-        catch (e) { S.copyFallback = text; render(); document.getElementById('copy-box')?.select(); }
-        return;
-      }
+      case 'dayGo': return loadDaily(v);
       case 'weekGo': return loadLinen(friday(v));
       case 'linenSettings': S.linenSettings = !S.linenSettings; if (!S.linenSettings && S.linen) S.linen.items = null; break;
       case 'linenAddItem': S.linen.items.push({ id: null, name: '', par: 0, price: 0, bundle: null, active: true }); break;
@@ -676,10 +632,9 @@ export function start(app, mode) {
     else if (el.dataset.act === 'logType') { S.logType = el.value; render(); }
     else if (el.dataset.mk) { S.insp.mk[el.dataset.mk] = el.checked; }
     else if (el.id === 'cm-ooo') { S.cmOoo = el.checked; }
-    else if (el.id === 'day-pick' && el.value) { S.copyFallback = ''; loadDaily(el.value); }
+    else if (el.id === 'day-pick' && el.value) loadDaily(el.value);
     else if (el.id === 'lin-recent' && el.value) { loadLinen(el.value); }
     else if (/^li-\d+-active$/.test(el.id) && S.linen?.items) { S.linen.items[+el.id.split('-')[1]].active = el.checked; }
-    else if (el.dataset.done) { const id = el.dataset.done, on = el.checked; run(async () => { await api(`/api/daily/${id}`, { method: 'PATCH', body: { done: on } }); S.daily.data = await api(`/api/daily?date=${S.daily.date}`); }); }
     else if (el.id === 'cm-area' && S.drawer) { S.drawer.id = el.value; render(); }
     else if (el.id === 'as-portal' && S.addStaff) { S.addStaff.portal = el.value; }
     else if (el.id === 'as-where' && S.addStaff) { S.addStaff.where = el.value; }
@@ -688,9 +643,7 @@ export function start(app, mode) {
     const id = e.target.id;
     if (S.addStaff && (id === 'as-name' || id === 'as-pin')) S.addStaff[id === 'as-name' ? 'name' : 'pin'] = e.target.value;
     if (id === 'cm-body') S.cmDraft = e.target.value;
-    if (id === 'lg-body' && S.dailyDraft) S.dailyDraft.body = e.target.value;
-    if (id === 'lg-room' && S.dailyDraft) S.dailyDraft.room = e.target.value;
-    if (/^cnt-/.test(id) && S.dailyCounts) { S.dailyCounts[id.slice(4)] = e.target.value; saveCountsSoon(); }
+    if (id === 'daily-note' && S.daily?.data) saveNoteSoon(e.target.value);
     if (S.linen?.edit) {
       const E = S.linen.edit, v = e.target.value; let hit = true, m;
       if ((m = id.match(/^ld-(\d)-(\w+)$/))) E.days[+m[1]][m[2]] = v;
@@ -733,14 +686,6 @@ export function start(app, mode) {
         const r = await api('/api/inspections', { method: 'POST', body: { room: I.room, results } });
         S.toast = `Room ${I.room} turnover saved${r.issues ? `, ${r.issues} issue${r.issues > 1 ? 's' : ''} noted` : ', all OK'}`;
         S.insp = null; await reload();
-      }, btn);
-    }
-    if (f === 'logAdd') {
-      const dr = S.dailyDraft, body = $('lg-body').value.trim(); dr.room = $('lg-room').value.trim();
-      if (!body) { S.toast = 'Write the note first.'; render(); $('lg-body')?.focus(); return; }
-      return run(async () => {
-        await api('/api/daily', { method: 'POST', body: { date: S.daily.date, section: dr.section, room: dr.room, body } });
-        dr.body = ''; dr.room = ''; S.daily.data = await api(`/api/daily?date=${S.daily.date}`); S.toast = 'Added to the log';
       }, btn);
     }
     if (f === 'mcomment') {

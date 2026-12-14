@@ -365,19 +365,7 @@ td.rm.area{font-size:11px}
 /* ---- Daily log ---- */
 .date-nav{align-items:center}
 .date-nav input[type=date]{width:auto;min-height:36px;padding:6px 10px}
-.counts{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;background:var(--band);padding:14px 16px}
-.counts .f{width:130px}
-.counts input{font-size:20px!important;font-family:var(--ff-display)}
-.note-banner{background:var(--gold-soft);color:var(--gold);padding:10px 14px;font-size:14px}
-.log-add{display:grid;grid-template-columns:140px minmax(0,1fr);gap:12px}
-@media (max-width:560px){.log-add{grid-template-columns:minmax(0,1fr)}}
-.composer .chips{flex-wrap:wrap}
-.log-sections{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
-@media (max-width:860px){.log-sections{grid-template-columns:minmax(0,1fr)}}
-.log-entry{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:start;padding:11px 16px;border-top:1px solid var(--line)}
-.log-entry:first-of-type{border-top:0}
-.log-entry>.log-body:first-child{grid-column:1/3}
-.log-body p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.notepad{width:100%;min-height:60vh;resize:vertical;padding:16px;font-size:16px;line-height:1.6;border:1px solid var(--line);background:var(--surface)}
 .log-check{min-height:0;padding-top:2px}
 .log-entry.done .log-body p>span:first-child{color:var(--muted)}
 .done-tag{background:var(--gold-soft);color:var(--gold);font-size:12px;padding:1px 6px;font-weight:500}

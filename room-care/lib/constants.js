@@ -35,13 +35,3 @@ export const SESSION_COOKIE = 'rc_session';
 export const SESSION_HOURS = 12;
 export const MAX_PIN_TRIES = 5;
 export const LOCK_MINUTES = 15;
-
-// Daily log sections, in the order of the Outlook daily log email.
-export const LOG_SECTIONS = [
-  { key: 'event', label: 'Event' },
-  { key: 'guest', label: 'Guest Request', check: true },
-  { key: 'staff', label: 'Staff Concerns', check: true },
-  { key: 'am', label: 'AM Summary' },
-  { key: 'pm', label: 'PM Summary' },
-  { key: 'na', label: 'NA Summary' }
-];

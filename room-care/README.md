@@ -15,7 +15,8 @@ It is built to live at a private address such as `staff.staysantarosa.com`. It i
 | `next.config.js`, `public/robots.txt`, `app/layout.js` | Keep the site out of Google: a `noindex` header on every response, a `Disallow: /` robots file, and a robots meta tag. |
 
 ## Updating an existing install
-- **Nov 9 update (Daily log and Linen):** run `supabase/migrations/006_daily_log_and_linen.sql` once in the Supabase SQL Editor, then deploy.
+- **Dec 14 update (Daily log notepad):** run `supabase/migrations/008_daily_notes.sql` once in the Supabase SQL Editor.
+- **Nov 9 update (Linen):** run `supabase/migrations/006_daily_log_and_linen.sql` once in the Supabase SQL Editor, then deploy.
 - **Oct 30 update (turnover inspection and inspection history):** run `supabase/migrations/003_turnover_inspection.sql`, then `supabase/migrations/004_inspection_history.sql`, once each in the Supabase SQL Editor. Then deploy the new code.
 - **Oct 29 update (property tickets and the Maintenance hotel toggle):** run `supabase/migrations/002_property_areas.sql` once in the Supabase SQL Editor, then deploy the new code. A fresh install doesn't need this, because `schema.sql` already includes it.
 
@@ -77,11 +78,9 @@ On a phone, Maintenance sees a single screen: the active tickets for the current
 Maintenance and Housekeeping work tickets with two actions: **comment** and **Mark done** (or **Reopen** a finished one). There's no "Take it", no assigning, and no Mine/Unassigned filters. Managers can still change status, priority, category, department and out-of-order on any ticket.
 
 ## Daily log (Front Desk and managers)
-- This replaces the daily log email. It opens as Front Desk's main screen, and managers find it on the **Daily log** tab.
-- **Each day** has Arrivals, Departures and Stayovers, plus the same sections as the email: Event, Guest Request, Staff Concerns, AM Summary, PM Summary and NA Summary. Each note can have a room number. Guest Requests and Staff Concerns have a checkbox that marks them **Completed by [name]**.
-- **Future notes:** pick any future date with the date picker or the arrows and add a note. It shows on that day's log. **Upcoming notes** lists the next 60 days that already have notes.
-- **Copy as email** copies the day in the same layout as the Outlook email, for anyone who still needs it emailed.
-- Anyone on the log can tick items done. Only the person who wrote a note, or a manager, can delete it.
+- A plain notepad for each day, per hotel. Type and it saves on its own; the line under it shows who saved last.
+- Use the arrows or the date picker to open another day, including future days for reminders.
+- Setup: run `supabase/migrations/008_daily_notes.sql` once in the Supabase SQL Editor.
 
 ## Linen inventory (managers only)
 - The **Linen** tab rebuilds the "Standard Linen Inventory Week Master" spreadsheet. Weeks run Friday to Thursday, and everything saves automatically.
