@@ -353,9 +353,16 @@ export function start(app, mode) {
 
   /* ---------- Daily log: counts + a formatted note per section ---------- */
   async function loadDaily(date) {
-    clearTimeout(noteTimer);
+    await flushNote();
     S.daily = { date, data: null, err: '', state: '' }; render();
-    try { const d = await api(`/api/daily?date=${date}`); if (S.daily?.date === date) { S.daily.data = d; render(); } }
+    try {
+      const d = await api(`/api/daily?date=${date}`);
+      if (S.daily?.date !== date) return;
+      S.daily.data = d;
+      // A draft that never reached the server (page closed mid-save) wins, then gets saved.
+      const draft = pendingDraft(date);
+      if (draft) { d.doc = draft; render(); saveNoteSoon(0); } else render();
+    }
     catch (e) { if (S.daily?.date === date) { S.daily.err = e.message; render(); } }
   }
   function vDaily() {
@@ -381,15 +388,28 @@ export function start(app, mode) {
     <div class="muted save-state" id="note-state" style="font-size:13px" data-user>${esc(S.daily.state || last)}</div>`;
   }
   let noteTimer, lastRange = null;
-  function saveNoteSoon() {
+  const draftKey = (date) => `rc-daily-${st.property.id}-${date}`;
+  function pendingDraft(date) { try { const v = localStorage.getItem(draftKey(date)); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
+  function keepDraft(date, doc) { try { localStorage.setItem(draftKey(date), JSON.stringify(doc)); } catch (e) {} }
+  function dropDraft(date, json) { try { if (localStorage.getItem(draftKey(date)) === json) localStorage.removeItem(draftKey(date)); } catch (e) {} }
+  function saveNoteSoon(wait = 500) {
     const date = S.daily.date, el = () => document.getElementById('note-state');
+    keepDraft(date, S.daily.data.doc);
     S.daily.state = 'Saving…'; if (el()) el().textContent = S.daily.state;
     clearTimeout(noteTimer);
-    noteTimer = setTimeout(async () => {
-      try { await api('/api/daily', { method: 'PUT', body: { date, doc: S.daily.data.doc } }); if (S.daily?.date === date) S.daily.state = 'Saved'; }
-      catch (e) { if (S.daily?.date === date) S.daily.state = e.message; }
-      if (S.daily?.date === date && el()) el().textContent = S.daily.state;
-    }, 800);
+    noteTimer = setTimeout(() => flushNote(), wait);
+  }
+  async function flushNote(leaving) {
+    clearTimeout(noteTimer);
+    if (!S.daily?.data || S.daily.state !== 'Saving…') return;
+    const date = S.daily.date, json = JSON.stringify(S.daily.data.doc), el = () => document.getElementById('note-state');
+    if (leaving) { // page is closing: hand the save to the browser so it still goes out
+      try { fetch('/api/daily', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ date, doc: S.daily.data.doc }), credentials: 'same-origin', keepalive: true }); } catch (e) {}
+      return;
+    }
+    try { await api('/api/daily', { method: 'PUT', body: { date, doc: JSON.parse(json) } }); dropDraft(date, json); if (S.daily?.date === date && S.daily.state === 'Saving…') S.daily.state = 'Saved'; }
+    catch (e) { if (S.daily?.date === date) S.daily.state = `Not saved: ${e.message}`; }
+    if (S.daily?.date === date && el()) el().textContent = S.daily.state;
   }
   function editorOf(node) { const n = node && (node.nodeType === 1 ? node : node.parentElement); return n?.closest?.('.rte') || null; }
   function syncSection(ed) { if (ed && S.daily?.data) { S.daily.data.doc.sections[ed.dataset.sec] = ed.innerHTML; saveNoteSoon(); } }
@@ -754,6 +774,8 @@ export function start(app, mode) {
   app.addEventListener('mousedown', fmtDown); app.addEventListener('click', fmtClick);
   app.addEventListener('paste', rtePaste); app.addEventListener('keydown', rteKeys);
   document.addEventListener('selectionchange', rteSel);
+  const leaveSave = () => flushNote(true);
+  window.addEventListener('pagehide', leaveSave);
   app.addEventListener('change', onChange);
   app.addEventListener('input', onInput);
   app.addEventListener('submit', onSubmit);
@@ -772,8 +794,9 @@ export function start(app, mode) {
 
   // Refresh as soon as someone comes back to the app (phone unlocked, tab switched back).
   async function onVisible() {
+    if (document.visibilityState === 'hidden') { flushNote(true); return; }
     if (document.visibilityState !== 'visible' || busy || !alive) return;
-    const typing = /INPUT|TEXTAREA/.test(document.activeElement?.tagName || '');
+    const typing = /INPUT|TEXTAREA/.test(document.activeElement?.tagName || '') || !!document.activeElement?.isContentEditable;
     try {
       if (mode === 'login') return;
       if (st && !S.drawer && S.tab !== 'inspect' && !typing) { await reload(); render(); }
@@ -798,7 +821,7 @@ export function start(app, mode) {
     app.removeEventListener('input', onInput); app.removeEventListener('submit', onSubmit);
     app.removeEventListener('mousedown', fmtDown); app.removeEventListener('click', fmtClick);
     app.removeEventListener('paste', rtePaste); app.removeEventListener('keydown', rteKeys);
-    document.removeEventListener('selectionchange', rteSel);
+    document.removeEventListener('selectionchange', rteSel); window.removeEventListener('pagehide', leaveSave);
     document.removeEventListener('keydown', onKey);
     document.removeEventListener('visibilitychange', onVisible);
     try { MQ.removeEventListener('change', onMQ); } catch (e) {}
