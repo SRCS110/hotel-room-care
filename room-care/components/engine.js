@@ -626,7 +626,12 @@ export function start(app, mode) {
       case 'ticket': if (!findTicket(v)) { S.toast = 'That ticket belongs to another department or has been archived.'; break; } S.drawer = { type: 'ticket', id: v }; break;
       case 'close': S.drawer = null; break;
       case 'logout': return run(async () => { await api('/api/logout', { method: 'POST' }); location.href = '/login'; });
-      case 'mgrSwitch': return run(async () => { const r = await api('/api/switch-property', { method: 'POST', body: { property: v } }); S.drawer = null; S.insp = null; S.logRoom = ''; S.addStaff = null; await reload(); ls.set('rc-prop', st.property.id); S.toast = `Now at ${r.property}`; }, b);
+      case 'mgrSwitch': return run(async () => {
+        // Finish any pending saves for this hotel first, then forget its daily log and linen so they can't carry over.
+        await flushNote();
+        if (S.linen?.saveState === 'Saving…' && S.linen.edit) { clearTimeout(linenTimer); try { await api('/api/linen', { method: 'PUT', body: { week: S.linen.week, ...S.linen.edit } }); } catch (e) {} }
+        clearTimeout(linenTimer); S.daily = null; S.linen = null;
+        const r = await api('/api/switch-property', { method: 'POST', body: { property: v } }); S.drawer = null; S.insp = null; S.logRoom = ''; S.addStaff = null; await reload(); ls.set('rc-prop', st.property.id); S.toast = `Now at ${r.property}`; }, b);
       case 'pinEdit': S.pinEdit = +v; break;
       case 'pinCancel': S.pinEdit = null; break;
       case 'pinSave': {
