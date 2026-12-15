@@ -225,24 +225,23 @@ export function start(app, mode) {
 
   function vRooms() {
     const rooms = st.rooms, info = Object.fromEntries(rooms.map(r => [r, roomInfo(r)]));
-    const c = { tk: 0, ooo: 0, due: 0, week: 0 };
-    rooms.forEach(r => { const i = info[r]; if (i.open.length) c.tk++; if (i.ooo) c.ooo++; if (i.since === null || i.since > 30) c.due++; if (i.since !== null && i.since <= 7) c.week++; });
-    const match = i => S.filter === 'all' || (S.filter === 'tk' && i.open.length) || (S.filter === 'ooo' && i.ooo) || (S.filter === 'due' && (i.since === null || i.since > 30));
+    const c = { tk: 0, ooo: 0 };
+    rooms.forEach(r => { const i = info[r]; if (i.open.length) c.tk++; if (i.ooo) c.ooo++; });
+    const match = i => !['tk', 'ooo'].includes(S.filter) || (S.filter === 'tk' && i.open.length) || (S.filter === 'ooo' && i.ooo);
+    const tileState = i => i.ooo ? 'ooo' : i.open.length ? 'tk' : 'ok';
     const tkLabel = seesAll() ? 'Rooms with open tickets' : `Rooms with open ${DEPTS[role()].toLowerCase()} tickets`;
     const floors = [...new Set(rooms.map(r => r.slice(0, -2)))].sort((a, b) => b - a);
     return `<div class="view-head"><div><span class="eyebrow">${rooms.length} rooms · tap a room to write a ticket</span><h2>Room status</h2></div>
       <button class="btn" data-act="areaTicket">Property ticket</button>
-      <div class="chips scroll">${[['all', 'All'], ['tk', 'Open tickets'], ['ooo', 'Out of order'], ['due', 'Inspection due']].map(([k, l]) => `<button class="chip" data-act="filter" data-v="${k}" aria-pressed="${S.filter === k}">${l}</button>`).join('')}</div></div>
+      <div class="chips scroll">${[['all', 'All'], ['tk', 'Open tickets'], ['ooo', 'Out of order']].map(([k, l]) => `<button class="chip" data-act="filter" data-v="${k}" aria-pressed="${S.filter === k}">${l}</button>`).join('')}</div></div>
     <div class="summary hide-s">
       <div><b>${c.tk}</b><span>${tkLabel}</span></div>
       <div><b style="color:var(--bad)">${c.ooo}</b><span>Out of order</span></div>
-      <div><b style="color:var(--warn)">${c.due}</b><span>Not inspected in 30+ days</span></div>
-      <div><b style="color:var(--ok)">${c.week}</b><span>Inspected this week</span></div>
     </div>
-    <div class="legend"><span><i style="background:var(--ok)"></i>No issues</span><span><i style="background:var(--info)"></i>Open ticket</span><span><i style="background:var(--bad)"></i>Out of order</span><span><i style="background:var(--warn)"></i>Inspection due</span></div>
+    <div class="legend"><span><i style="background:var(--ok)"></i>No open tickets</span><span><i style="background:var(--info)"></i>Open ticket</span><span><i style="background:var(--bad)"></i>Out of order</span></div>
     <div class="floors">${floors.map(f => { const fr = rooms.filter(r => r.slice(0, -2) === f); return `<section class="floor"><div class="floor-label"><h3>Floor ${esc(f)}</h3><span class="muted num" style="font-size:13px">${esc(fr[0])} to ${esc(fr[fr.length - 1])}</span></div>
-      <div class="grid">${fr.map(r => { const i = info[r]; return `<button class="room s-${i.state} ${match(i) ? '' : 'dim'}" data-act="room" data-v="${esc(r)}" aria-label="Room ${esc(r)}">
-        <span class="no">${esc(r)}</span><span class="st"></span><span class="meta">${i.open.length ? `${i.open.length} open` : i.since === null ? 'Not inspected' : `Insp ${i.since}d`}</span></button>`; }).join('')}</div></section>`; }).join('')}
+      <div class="grid">${fr.map(r => { const i = info[r]; return `<button class="room s-${tileState(i)} ${match(i) ? '' : 'dim'}" data-act="room" data-v="${esc(r)}" aria-label="Room ${esc(r)}">
+        <span class="no">${esc(r)}</span><span class="st"></span><span class="meta">${i.open.length ? `${i.open.length} open` : ''}</span></button>`; }).join('')}</div></section>`; }).join('')}
       ${(st.areas || []).length ? `<section class="floor"><div class="floor-label"><h3>Property areas</h3><span class="muted" style="font-size:13px">Lobby, elevator, parking and other spaces</span></div>
         <div class="area-grid">${st.areas.map(a => { const open = st.tickets.filter(t => t.room === a && t.status !== 'Done'); const ooo = st.oooRooms.includes(a); return `<button class="area-tile ${ooo ? 's-ooo' : open.length ? 's-tk' : ''}" data-act="room" data-v="${esc(a)}"><span>${esc(a)}</span><span class="meta">${open.length ? `${open.length} open` : 'No open tickets'}</span></button>`; }).join('')}</div></section>` : ''}</div>`;
   }
