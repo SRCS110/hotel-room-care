@@ -15,7 +15,9 @@ const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(
 
 // One day's log: three counts plus a formatted note per section. Stored as JSON in daily_notes.body.
 function tidy(doc) {
-  const counts = {}, sections = {};
+  const counts = {}, sections = {}, old = doc?.sections || {};
+  // Events and Staff Concerns were merged into one Notes box: carry older entries over.
+  if (old.notes === undefined && (old.events || old.staff)) doc.sections = { ...old, notes: [old.events, old.staff].filter(Boolean).join('<br>') };
   COUNTS.forEach(k => { counts[k] = num(doc?.counts?.[k]); });
   DAILY_SECTIONS.forEach(s => { sections[s.key] = cleanHtml(doc?.sections?.[s.key]); });
   return { counts, sections };

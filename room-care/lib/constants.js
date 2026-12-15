@@ -38,8 +38,7 @@ export const LOCK_MINUTES = 15;
 
 // Daily log sections, in the order of the daily log email.
 export const DAILY_SECTIONS = [
-  { key: 'events', label: 'Events' },
-  { key: 'staff', label: 'Staff Concerns' },
+  { key: 'notes', label: 'Notes', wide: true },
   { key: 'guest', label: 'Guest Request' },
   { key: 'am', label: 'AM Summary' },
   { key: 'pm', label: 'PM Summary' },

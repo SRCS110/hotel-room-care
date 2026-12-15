@@ -377,7 +377,7 @@ export function start(app, mode) {
       <div class="counts">${[['arrivals', 'Arrivals'], ['departures', 'Departures'], ['stayovers', 'Stayovers']].map(([k, l]) => `<label class="f">${l}<input id="cnt-${k}" type="number" inputmode="numeric" min="0" value="${esc(doc.counts[k] ?? '')}"></label>`).join('')}</div>
       <div class="fmt-bar" role="toolbar" aria-label="Formatting">${tool('bold', 'Bold', '<b>B</b>')}${tool('italic', 'Italic', '<i>I</i>')}${tool('mark', 'Highlight', '<mark>H</mark>')}${tool('list', 'Bullet points', '• List')}</div>
     </div>
-    <div class="daily-secs">${DAILY_SECTIONS.map(sec => `<section class="panel daily-sec"><div class="panel-h"><h3>${sec.label}</h3></div>
+    <div class="daily-secs">${DAILY_SECTIONS.map(sec => `<section class="panel daily-sec${sec.wide ? ' wide' : ''}"><div class="panel-h"><h3>${sec.label}</h3></div>
       <div class="rte" id="sec-${sec.key}" contenteditable="true" role="textbox" aria-multiline="true" aria-label="${sec.label}" data-sec="${sec.key}" data-user>${doc.sections[sec.key] || ''}</div></section>`).join('')}</div>
     <div class="muted save-state" id="note-state" style="font-size:13px" data-user>${esc(S.daily.state || last)}</div>`;
   }
