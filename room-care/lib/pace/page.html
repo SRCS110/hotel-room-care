@@ -64,7 +64,7 @@ select,input[type=date]{min-height:44px;border:1px solid var(--line);background:
 .key label{display:inline-flex;align-items:center;gap:8px;min-height:44px}.key input{width:20px;height:20px;accent-color:var(--now)}
 svg{display:block;width:100%;overflow:visible}svg text{fill:var(--ink);font:500 14px var(--ff-body)}svg .s{fill:var(--soft);font-weight:400}
 </style>
-<section><h2 id="ct"></h2><div class="key"><span><i style="background:var(--ly)"></i>Same time last year</span><span><i style="background:var(--now)"></i>2027 on the books</span><label for="blk"><input type="checkbox" id="blk" checked>Include unsold group blocks</label><label for="tst"><input type="checkbox" id="tst" checked>Leave out test bookings</label></div><svg id="ch" height="320" role="img" aria-labelledby="ct"></svg></section>
+<section><h2 id="ct"></h2><div class="key"><span><i style="background:var(--ly)"></i>Same time last year</span><span><i style="background:var(--now)"></i>2027 on the books</span><label for="blk"><input type="checkbox" id="blk" checked>Include unsold group blocks</label><label for="zer"><input type="checkbox" id="zer">Include $0 rates</label><label for="tst"><input type="checkbox" id="tst" checked>Leave out test bookings</label></div><svg id="ch" height="320" role="img" aria-labelledby="ct"></svg></section>
 
 <style>
 table{width:100%;border-collapse:collapse;font-size:16px}th{font-weight:500;color:var(--soft);font-size:14px;text-align:right;vertical-align:bottom}td{text-align:right;white-space:nowrap}th,td{padding:9px 10px;border-bottom:1px solid var(--line)}th:first-child,td:first-child{text-align:left;font-weight:600}tbody tr:hover{background:var(--blush)}tfoot td{font-weight:600;border-bottom:0;border-top:1px solid var(--contrast)}
@@ -79,7 +79,7 @@ table{width:100%;border-collapse:collapse;font-size:16px}th{font-weight:500;colo
 <p><b>Each week:</b> export Business on the Books for 01/01/2027 to 12/31/2027 and add it here. The page keeps every dated report, so pickup shows by itself.</p>
 <p><b>With it, to move last year's comparison forward:</b> export Reservations By User for arrivals 01/01/2026 to 12/31/2026, for bookings made up to the same date last year. Guest names are dropped before anything is saved.</p>
 <p><b>To fill in 2026 results:</b> add a Business on the Books export for 2026. Only full months that have ended are used.</p>
-<p><b>How it counts:</b> 2027 comes from Business on the Books, which counts revenue by night stayed. Last year comes from Reservations By User, with each whole stay counted in its arrival month. Room nights with a $0 rate are ignored in both years wherever the report shows them. A stay that crosses a month end can therefore shift slightly between months. Occupancy and RevPAR use every room, including out-of-order rooms. Last year means bookings made by the same date a year earlier and not cancelled since. Those have had a year to cancel, and last year's report can't show unsold group blocks, so 2027 leads look somewhat larger than they are.</p></section>
+<p><b>How it counts:</b> 2027 comes from Business on the Books, which counts revenue by night stayed. Last year comes from Reservations By User, with each whole stay counted in its arrival month. Room nights with a $0 rate are left out of both years, wherever the report shows them, unless you check Include $0 rates. A stay that crosses a month end can therefore shift slightly between months. Occupancy and RevPAR use every room, including out-of-order rooms. Last year means bookings made by the same date a year earlier and not cancelled since. Those have had a year to cancel, and last year's report can't show unsold group blocks, so 2027 leads look somewhat larger than they are.</p></section>
 
 <style>
 main.cal>:not(#cal,#msg,#pend,style){display:none!important}
@@ -160,12 +160,12 @@ const blank=(h,y)=>MO.map((_,i)=>({rn:0,rev:0,cap:H[h].rooms*dim(y,i+1),blk:0,ze
 const tests=(s)=>((D.set[s.hotel]||{}).tests||[]).filter(t=>{const r=s.days[t.day];return r&&s.date>=t.from&&r[0]>=t.rn&&r[1]>=t.rev-.01});
 let inPdf=false; // the PDF always leaves out unsold group blocks
 function now(s){const o=blank(s.hotel,TY);
- for(const k in s.days){const r=s.days[k],m=o[+k.slice(5,7)-1];let b=r[2]||0,free=0;if(b&&!r[3]){m.zero+=b;free=b;b=0}if(!(r[1]>0))continue; // room nights with a $0 rate don't count
+ for(const k in s.days){const r=s.days[k],m=o[+k.slice(5,7)-1];let b=r[2]||0,free=0;const zer=$('zer').checked;if(b&&!r[3]){m.zero+=b;if(!zer){free=b;b=0}}if(!zer&&!(r[1]>0))continue; // room nights with a $0 rate only count when asked
   m.rn+=r[0]-free;m.rev+=r[1];m.blk+=b;if(inPdf||!$('blk').checked){m.rn-=b;m.rev-=r[3]||0}}
  if($('tst').checked)for(const t of tests(s)){const m=o[+t.day.slice(5,7)-1];m.rn-=t.rn;m.rev-=t.rev}
  return o}
 function last(h,date){const L=D.ly[h];if(!L)return null;const cut=back(date),o=blank(h,LY);
- for(const[,c,a,n,r,x]of L.rows){if(x||!(r>0)||c>cut||+a.slice(0,4)!==LY)continue;const q=o[+a.slice(5,7)-1];q.rn+=n;q.rev+=n*r}
+ for(const[,c,a,n,r,x]of L.rows){if(x||(!(r>0)&&!$('zer').checked)||c>cut||+a.slice(0,4)!==LY)continue;const q=o[+a.slice(5,7)-1];q.rn+=n;q.rev+=n*r}
  return o}
 const sum=o=>o.reduce((a,m)=>({rn:a.rn+m.rn,rev:a.rev+m.rev,cap:a.cap+m.cap}),{rn:0,rev:0,cap:0});
 function diff(k,a,b){if(a==null||b==null)return'<span class="soft">n/a</span>';const d=a-b,z=Math.abs(d)<(k==='rn'?.5:.05);if(z)return'no change';
@@ -198,7 +198,7 @@ function table(c,T,L){const k=st.m,g=M[k].g,fm=i=>{const x=c.fin[i];return x?g({
 
 function notes(c){const w=[];
  if(c.l){c.n.forEach((m,i)=>{const l=c.l[i];if(l.rev-m.rev>1)w.push(`<b>${MO[i]} revenue is ${usd(l.rev-m.rev)} behind</b> the same time last year.`);else if(l.rn-m.rn>=5)w.push(`<b>${MO[i]} has ${l.rn-m.rn} fewer room nights</b> than the same time last year. Rate is making up the difference.`)})}
- const z=c.n.map((m,i)=>[MO[i],m.zero]).filter(x=>x[1]);if(z.length&&!inPdf)w.push(`<b>${z.reduce((a,x)=>a+x[1],0)} group block nights are at $0 and left out of the totals:</b> ${z.map(x=>x[0]+' '+x[1]).join(', ')}. Load their rates to count them.`);
+ const z=c.n.map((m,i)=>[MO[i],m.zero]).filter(x=>x[1]);if(z.length&&!inPdf)w.push(`<b>${z.reduce((a,x)=>a+x[1],0)} group block nights are at $0${$('zer').checked?'':' and left out of the totals'}:</b> ${z.map(x=>x[0]+' '+x[1]).join(', ')}. ${$('zer').checked?'Loading their rates will raise 2027 revenue.':'Load their rates to count them.'}`);
  const t=tests(c.s);if(t.length)w.push(`<b>${t.reduce((a,x)=>a+x.rn,0)} test booking nights are still on the books</b>, worth ${usd(t.reduce((a,x)=>a+x.rev,0))}: ${t.map(x=>nd(x.day).split(',')[0]).join(', ')}. Cancel them in Stayntouch.`);
  if(!c.s.blocks)w.push('This report was saved without group block detail, so blocks can’t be separated out.');
  if(!D.ly[st.h])w.push('<b>Last year’s bookings aren’t loaded.</b> Add Reservations By User for 2026 arrivals.');
@@ -262,7 +262,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
  else if(b.dataset.del){if(b.textContent==='Remove'){b.textContent='Confirm remove';return}try{await db.doc(`snapshots/${st.h}_${b.dataset.del}`).delete();st.d=null;say('Removed.')}catch(x){say('Couldn’t remove that report.',true)}}});
 $('tabs').onkeydown=e=>{if(!/^Arrow(Left|Right)$/.test(e.key))return;const k=[...Object.keys(H),'cal'];e.preventDefault();$('tabs').querySelector(`[data-h=${k[(k.indexOf(st.v||st.h)+(e.key==='ArrowLeft'?2:1))%3]}]`).click()};
 $('file').onchange=e=>{take([...e.target.files]);e.target.value=''};
-$('asof').onchange=e=>{st.d=e.target.value;draw()};$('blk').onchange=$('tst').onchange=draw;
+$('asof').onchange=e=>{st.d=e.target.value;draw()};$('blk').onchange=$('zer').onchange=$('tst').onchange=draw;
 document.addEventListener('change',e=>{if(e.target.dataset.i!=null&&e.target.value){const i=e.target.dataset.i;pending[i].date=e.target.value;$('dup'+i).textContent=dupe(pending[i])}});
 document.addEventListener('dragover',e=>e.preventDefault());document.addEventListener('drop',e=>{e.preventDefault();const F=[...e.dataTransfer.files],c=F.filter(x=>/\.ics$/i.test(x.name)),o=F.filter(x=>!c.includes(x));if(c.length)icsTake(c[0]);if(o.length)take(o)});
 
@@ -275,7 +275,7 @@ function sheet(p,c){const X=40,W=532,D='Marcellus',KS=['rev','occ','adr'],T=sum(
  const t=(s,x,y,o={})=>{p.setFont(o.f||'Jost',o.b?'bold':'normal');p.setFontSize(o.s||9.5);p.setTextColor(o.c||'#262626');p.text(s,x,y,{align:o.a||'left'})};
  const box=(x,y,w,h,col)=>{p.setFillColor(col);p.rect(x,y,w,h,'F')},rule=(y,col='#E6E1DA')=>{p.setDrawColor(col);p.setLineWidth(.6);p.line(X,y,X+W,y)};
  const band=()=>{box(0,0,612,50,'#1A1A1A');t(H[st.h].name.toUpperCase(),X,31,{f:D,s:16,c:'#FFFFFF'});t('2027 PACE  ·  '+nd(c.s.date).toUpperCase(),X+W,30,{s:9,a:'right',c:'#D4906F'});
-  t(`Unsold group blocks left out. Test bookings ${$('tst').checked?'left out':'included'}. 2027 counts revenue by night stayed; last year counts whole stays by arrival month.`,X,774,{s:7.5,c:'#5E5E5E'})};
+  t(`Unsold group blocks left out. Test bookings ${$('tst').checked?'left out':'included'}. $0 rates ${$('zer').checked?'included':'left out'}. 2027 counts revenue by night stayed; last year counts whole stays by arrival month.`,X,774,{s:7.5,c:'#5E5E5E'})};
  const [h,sub]=title(c,T,L);band();
  let y=80;p.setFont(D,'normal');p.setFontSize(17);for(const q of p.splitTextToSize(h.toUpperCase(),W)){t(q,X,y,{f:D,s:17,c:'#1A1A1A'});y+=20}
  p.setFont('Jost','normal');p.setFontSize(9.5);for(const q of p.splitTextToSize(sub,W)){t(q,X,y-3,{c:'#5E5E5E'});y+=12}
