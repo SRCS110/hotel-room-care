@@ -79,7 +79,7 @@ table{width:100%;border-collapse:collapse;font-size:16px}th{font-weight:500;colo
 <p><b>Each week:</b> export Business on the Books for 01/01/2027 to 12/31/2027 and add it here. The page keeps every dated report, so pickup shows by itself.</p>
 <p><b>With it, to move last year's comparison forward:</b> export Reservations By User for arrivals 01/01/2026 to 12/31/2026, for bookings made up to the same date last year. Guest names are dropped before anything is saved.</p>
 <p><b>To fill in 2026 results:</b> add a Business on the Books export for 2026. Only full months that have ended are used.</p>
-<p><b>How it counts:</b> 2027 comes from Business on the Books, which counts revenue by night stayed. Last year comes from Reservations By User, with each whole stay counted in its arrival month. Reservations with a $0 rate are ignored. A stay that crosses a month end can therefore shift slightly between months. Occupancy and RevPAR use every room, including out-of-order rooms. Last year means bookings made by the same date a year earlier and not cancelled since. Those have had a year to cancel, and last year's report can't show unsold group blocks, so 2027 leads look somewhat larger than they are.</p></section>
+<p><b>How it counts:</b> 2027 comes from Business on the Books, which counts revenue by night stayed. Last year comes from Reservations By User, with each whole stay counted in its arrival month. Room nights with a $0 rate are ignored in both years wherever the report shows them. A stay that crosses a month end can therefore shift slightly between months. Occupancy and RevPAR use every room, including out-of-order rooms. Last year means bookings made by the same date a year earlier and not cancelled since. Those have had a year to cancel, and last year's report can't show unsold group blocks, so 2027 leads look somewhat larger than they are.</p></section>
 
 <style>
 main.cal>:not(#cal,#msg,#pend,style){display:none!important}
@@ -160,7 +160,8 @@ const blank=(h,y)=>MO.map((_,i)=>({rn:0,rev:0,cap:H[h].rooms*dim(y,i+1),blk:0,ze
 const tests=(s)=>((D.set[s.hotel]||{}).tests||[]).filter(t=>{const r=s.days[t.day];return r&&s.date>=t.from&&r[0]>=t.rn&&r[1]>=t.rev-.01});
 let inPdf=false; // the PDF always leaves out unsold group blocks
 function now(s){const o=blank(s.hotel,TY);
- for(const k in s.days){const r=s.days[k],m=o[+k.slice(5,7)-1];m.rn+=r[0];m.rev+=r[1];const b=r[2]||0;m.blk+=b;if(b&&!r[3])m.zero+=b;if(inPdf||!$('blk').checked){m.rn-=b;m.rev-=r[3]||0}}
+ for(const k in s.days){const r=s.days[k],m=o[+k.slice(5,7)-1];let b=r[2]||0,free=0;if(b&&!r[3]){m.zero+=b;free=b;b=0}if(!(r[1]>0))continue; // room nights with a $0 rate don't count
+  m.rn+=r[0]-free;m.rev+=r[1];m.blk+=b;if(inPdf||!$('blk').checked){m.rn-=b;m.rev-=r[3]||0}}
  if($('tst').checked)for(const t of tests(s)){const m=o[+t.day.slice(5,7)-1];m.rn-=t.rn;m.rev-=t.rev}
  return o}
 function last(h,date){const L=D.ly[h];if(!L)return null;const cut=back(date),o=blank(h,LY);
@@ -197,7 +198,7 @@ function table(c,T,L){const k=st.m,g=M[k].g,fm=i=>{const x=c.fin[i];return x?g({
 
 function notes(c){const w=[];
  if(c.l){c.n.forEach((m,i)=>{const l=c.l[i];if(l.rev-m.rev>1)w.push(`<b>${MO[i]} revenue is ${usd(l.rev-m.rev)} behind</b> the same time last year.`);else if(l.rn-m.rn>=5)w.push(`<b>${MO[i]} has ${l.rn-m.rn} fewer room nights</b> than the same time last year. Rate is making up the difference.`)})}
- const z=c.n.map((m,i)=>[MO[i],m.zero]).filter(x=>x[1]);if(z.length&&!inPdf)w.push(`<b>${z.reduce((a,x)=>a+x[1],0)} group block nights are at $0:</b> ${z.map(x=>x[0]+' '+x[1]).join(', ')}. Loading their rates will raise 2027 revenue.`);
+ const z=c.n.map((m,i)=>[MO[i],m.zero]).filter(x=>x[1]);if(z.length&&!inPdf)w.push(`<b>${z.reduce((a,x)=>a+x[1],0)} group block nights are at $0 and left out of the totals:</b> ${z.map(x=>x[0]+' '+x[1]).join(', ')}. Load their rates to count them.`);
  const t=tests(c.s);if(t.length)w.push(`<b>${t.reduce((a,x)=>a+x.rn,0)} test booking nights are still on the books</b>, worth ${usd(t.reduce((a,x)=>a+x.rev,0))}: ${t.map(x=>nd(x.day).split(',')[0]).join(', ')}. Cancel them in Stayntouch.`);
  if(!c.s.blocks)w.push('This report was saved without group block detail, so blocks can’t be separated out.');
  if(!D.ly[st.h])w.push('<b>Last year’s bookings aren’t loaded.</b> Add Reservations By User for 2026 arrivals.');
