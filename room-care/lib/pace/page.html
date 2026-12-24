@@ -79,7 +79,7 @@ table{width:100%;border-collapse:collapse;font-size:16px}th{font-weight:500;colo
 <p><b>Each week:</b> export Business on the Books for 01/01/2027 to 12/31/2027 and add it here. The page keeps every dated report, so pickup shows by itself.</p>
 <p><b>With it, to move last year's comparison forward:</b> export Reservations By User for arrivals 01/01/2026 to 12/31/2026, for bookings made up to the same date last year. Guest names are dropped before anything is saved.</p>
 <p><b>To fill in 2026 results:</b> add a Business on the Books export for 2026. Only full months that have ended are used.</p>
-<p><b>How it counts:</b> 2027 comes from Business on the Books, which counts revenue by night stayed. Last year comes from Reservations By User, with each whole stay counted in its arrival month. A stay that crosses a month end can therefore shift slightly between months. Occupancy and RevPAR use every room, including out-of-order rooms. Last year means bookings made by the same date a year earlier and not cancelled since. Those have had a year to cancel, and last year's report can't show unsold group blocks, so 2027 leads look somewhat larger than they are.</p></section>
+<p><b>How it counts:</b> 2027 comes from Business on the Books, which counts revenue by night stayed. Last year comes from Reservations By User, with each whole stay counted in its arrival month. Reservations with a $0 rate are ignored. A stay that crosses a month end can therefore shift slightly between months. Occupancy and RevPAR use every room, including out-of-order rooms. Last year means bookings made by the same date a year earlier and not cancelled since. Those have had a year to cancel, and last year's report can't show unsold group blocks, so 2027 leads look somewhat larger than they are.</p></section>
 
 <style>
 main.cal>:not(#cal,#msg,#pend,style){display:none!important}
@@ -164,7 +164,7 @@ function now(s){const o=blank(s.hotel,TY);
  if($('tst').checked)for(const t of tests(s)){const m=o[+t.day.slice(5,7)-1];m.rn-=t.rn;m.rev-=t.rev}
  return o}
 function last(h,date){const L=D.ly[h];if(!L)return null;const cut=back(date),o=blank(h,LY);
- for(const[,c,a,n,r,x]of L.rows){if(x||c>cut||+a.slice(0,4)!==LY)continue;const q=o[+a.slice(5,7)-1];q.rn+=n;q.rev+=n*r}
+ for(const[,c,a,n,r,x]of L.rows){if(x||!(r>0)||c>cut||+a.slice(0,4)!==LY)continue;const q=o[+a.slice(5,7)-1];q.rn+=n;q.rev+=n*r}
  return o}
 const sum=o=>o.reduce((a,m)=>({rn:a.rn+m.rn,rev:a.rev+m.rev,cap:a.cap+m.cap}),{rn:0,rev:0,cap:0});
 function diff(k,a,b){if(a==null||b==null)return'<span class="soft">n/a</span>';const d=a-b,z=Math.abs(d)<(k==='rn'?.5:.05);if(z)return'no change';
