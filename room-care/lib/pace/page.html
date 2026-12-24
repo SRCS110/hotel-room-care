@@ -155,8 +155,9 @@ const f=(k,v)=>v==null||!isFinite(v)?'n/a':M[k].f(v);
 const snaps=h=>Object.values(D.snap).filter(s=>s.hotel===h).sort((a,b)=>a.date<b.date?-1:1);
 const blank=(h,y)=>MO.map((_,i)=>({rn:0,rev:0,cap:H[h].rooms*dim(y,i+1),blk:0,zero:0}));
 const tests=(s)=>((D.set[s.hotel]||{}).tests||[]).filter(t=>{const r=s.days[t.day];return r&&s.date>=t.from&&r[0]>=t.rn&&r[1]>=t.rev-.01});
+let inPdf=false; // the PDF always leaves out unsold group blocks
 function now(s){const o=blank(s.hotel,TY);
- for(const k in s.days){const r=s.days[k],m=o[+k.slice(5,7)-1];m.rn+=r[0];m.rev+=r[1];const b=r[2]||0;m.blk+=b;if(b&&!r[3])m.zero+=b;if(!$('blk').checked){m.rn-=b;m.rev-=r[3]||0}}
+ for(const k in s.days){const r=s.days[k],m=o[+k.slice(5,7)-1];m.rn+=r[0];m.rev+=r[1];const b=r[2]||0;m.blk+=b;if(b&&!r[3])m.zero+=b;if(inPdf||!$('blk').checked){m.rn-=b;m.rev-=r[3]||0}}
  if($('tst').checked)for(const t of tests(s)){const m=o[+t.day.slice(5,7)-1];m.rn-=t.rn;m.rev-=t.rev}
  return o}
 function last(h,date){const L=D.ly[h];if(!L)return null;const cut=back(date),o=blank(h,LY);
@@ -166,7 +167,7 @@ const sum=o=>o.reduce((a,m)=>({rn:a.rn+m.rn,rev:a.rev+m.rev,cap:a.cap+m.cap}),{r
 function diff(k,a,b){if(a==null||b==null)return'<span class="soft">n/a</span>';const d=a-b,z=Math.abs(d)<(k==='rn'?.5:.05);if(z)return'no change';
  const s=d>0?'+':'−',v=M[k].pt?Math.abs(d).toFixed(1)+' pts':M[k].f(Math.abs(d));return`<span class="${d>0?'up':'down'}">${s}${v}</span>`}
 function ctx(){const all=snaps(st.h),s=all.find(x=>x.date===st.d)||all[all.length-1];if(!s)return null;const i=all.indexOf(s),p=all[i-1];
- return{all,s,p,n:now(s),l:last(st.h,s.date),q:p?now(p):null,fin:(D.fin[st.h]||{}).months||[]}}
+ return{all,s,p,n:now(s),l:last(st.h,s.date),q:p&&(p.blocks===s.blocks||!inPdf&&$('blk').checked)?now(p):null,fin:(D.fin[st.h]||{}).months||[]}}
 
 function title(c,T,L){const d=L?T.rev-L.rev:0,nm=H[st.h].name;
  const a=L?`${nm} is ${usd(Math.abs(d))} ${d>=0?'ahead of':'behind'} the same time last year`:`${nm} has ${usd(T.rev)} on the books for 2027`;
@@ -193,7 +194,7 @@ function table(c,T,L){const k=st.m,g=M[k].g,fm=i=>{const x=c.fin[i];return x?g({
 
 function notes(c){const w=[];
  if(c.l){c.n.forEach((m,i)=>{const l=c.l[i];if(l.rev-m.rev>1)w.push(`<b>${MO[i]} revenue is ${usd(l.rev-m.rev)} behind</b> the same time last year.`);else if(l.rn-m.rn>=5)w.push(`<b>${MO[i]} has ${l.rn-m.rn} fewer room nights</b> than the same time last year. Rate is making up the difference.`)})}
- const z=c.n.map((m,i)=>[MO[i],m.zero]).filter(x=>x[1]);if(z.length)w.push(`<b>${z.reduce((a,x)=>a+x[1],0)} group block nights are at $0:</b> ${z.map(x=>x[0]+' '+x[1]).join(', ')}. Loading their rates will raise 2027 revenue.`);
+ const z=c.n.map((m,i)=>[MO[i],m.zero]).filter(x=>x[1]);if(z.length&&!inPdf)w.push(`<b>${z.reduce((a,x)=>a+x[1],0)} group block nights are at $0:</b> ${z.map(x=>x[0]+' '+x[1]).join(', ')}. Loading their rates will raise 2027 revenue.`);
  const t=tests(c.s);if(t.length)w.push(`<b>${t.reduce((a,x)=>a+x.rn,0)} test booking nights are still on the books</b>, worth ${usd(t.reduce((a,x)=>a+x.rev,0))}: ${t.map(x=>nd(x.day).split(',')[0]).join(', ')}. Cancel them in Stayntouch.`);
  if(!c.s.blocks)w.push('This report was saved without group block detail, so blocks can’t be separated out.');
  if(!D.ly[st.h])w.push('<b>Last year’s bookings aren’t loaded.</b> Add Reservations By User for 2026 arrivals.');
@@ -270,7 +271,7 @@ function sheet(p,c){const X=40,W=532,D='Marcellus',KS=['rev','occ','adr'],T=sum(
  const t=(s,x,y,o={})=>{p.setFont(o.f||'Jost',o.b?'bold':'normal');p.setFontSize(o.s||9.5);p.setTextColor(o.c||'#262626');p.text(s,x,y,{align:o.a||'left'})};
  const box=(x,y,w,h,col)=>{p.setFillColor(col);p.rect(x,y,w,h,'F')},rule=(y,col='#E6E1DA')=>{p.setDrawColor(col);p.setLineWidth(.6);p.line(X,y,X+W,y)};
  const band=()=>{box(0,0,612,50,'#1A1A1A');t(H[st.h].name.toUpperCase(),X,31,{f:D,s:16,c:'#FFFFFF'});t('2027 PACE  ·  '+nd(c.s.date).toUpperCase(),X+W,30,{s:9,a:'right',c:'#D4906F'});
-  t(`Unsold group blocks ${$('blk').checked?'included':'left out'}. Test bookings ${$('tst').checked?'left out':'included'}. 2027 counts revenue by night stayed; last year counts whole stays by arrival month.`,X,774,{s:7.5,c:'#5E5E5E'})};
+  t(`Unsold group blocks left out. Test bookings ${$('tst').checked?'left out':'included'}. 2027 counts revenue by night stayed; last year counts whole stays by arrival month.`,X,774,{s:7.5,c:'#5E5E5E'})};
  const [h,sub]=title(c,T,L);band();
  let y=80;p.setFont(D,'normal');p.setFontSize(17);for(const q of p.splitTextToSize(h.toUpperCase(),W)){t(q,X,y,{f:D,s:17,c:'#1A1A1A'});y+=20}
  p.setFont('Jost','normal');p.setFontSize(9.5);for(const q of p.splitTextToSize(sub,W)){t(q,X,y-3,{c:'#5E5E5E'});y+=12}
@@ -292,10 +293,10 @@ function sheet(p,c){const X=40,W=532,D='Marcellus',KS=['rev','occ','adr'],T=sum(
 async function pdf(btn){btn.disabled=true;say('');const keepH=st.h,keepD=st.d;let doc,name;
  try{await lib();doc=new window.jspdf.jsPDF({unit:'pt',format:'letter',compress:true});
   for(const[n,fam,w]of[['j4','Jost','normal'],['j6','Jost','bold'],['mc','Marcellus','normal']]){doc.addFileToVFS(n+'.ttf',$('font-'+n).textContent.trim());doc.addFont(n+'.ttf',fam,w)}
-  const seen=ctx().s.date;let first=true;for(const h in H){st.h=h;st.d=h===keepH?keepD:seen;const c=ctx();if(!c)continue;if(!first)doc.addPage();first=false;sheet(doc,c)}
+  const seen=ctx().s.date;let first=true;inPdf=true;for(const h in H){st.h=h;st.d=h===keepH?keepD:seen;const c=ctx();if(!c)continue;if(!first)doc.addPage();first=false;sheet(doc,c)}
   name=`Pace_2027_${seen}.pdf`;doc.setProperties({title:'2027 pace, Art House and Hotel E'})}
  catch(e){doc=null;say('The PDF couldn’t be made. Reload the page and try again.',true)}
- finally{st.h=keepH;st.d=keepD}
+ finally{inPdf=false;st.h=keepH;st.d=keepD}
  if(doc)try{if(!dl)throw 0;await dl.save({filename:name,data:doc.output('blob')})}catch(e){if(!e||e.code!=='declined')say('The PDF couldn’t be saved. Reload the page and try again.',true)}
  btn.disabled=false}
 
