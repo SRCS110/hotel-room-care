@@ -1,3 +1,5 @@
 node_modules/
 .next/
 .env*
+02_data.sql
+*pace*data*.sql

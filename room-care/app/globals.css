@@ -79,6 +79,7 @@ label.f>input,label.f>select,label.f>textarea{letter-spacing:normal;text-transfo
 .who{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:14px;flex-wrap:wrap;justify-content:flex-end}
 .tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
 .tab{border:0;background:none;padding:12px 14px;font-weight:500;font-size:12.5px;letter-spacing:var(--track-caps);text-transform:uppercase;color:var(--muted);border-bottom:2px solid transparent;white-space:nowrap;display:flex;align-items:center;gap:6px}
+a.tab,a.btn{text-decoration:none}
 .tab[aria-selected=true]{color:var(--ink);border-bottom-color:var(--terracotta)}
 .tab .count{font-size:11px;letter-spacing:0;background:var(--terracotta);color:#fff;padding:0 6px;border-radius:9px;line-height:18px}
 main{padding-block:28px 72px;display:grid;gap:22px}

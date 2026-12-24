@@ -122,9 +122,9 @@ export function start(app, mode) {
       <div class="bar-top">
         <div class="brand"><small>Stay Santa Rosa</small><div class="brand-row"><h1>${esc(st.property.name)}</h1><span class="portal-tag">${R.label}</span></div></div>
         <div class="who"><span class="uname muted" data-user>${esc(st.me.name)}</span>${langBtn()}
-          <button class="btn small ghost" data-act="logout">Sign out</button></div>
+          ${role() === 'manager' && simple() ? '<a class="btn small ghost" href="/pace">Pace</a>' : ''}<button class="btn small ghost" data-act="logout">Sign out</button></div>
       </div>
-      ${tabsFor().length < 2 ? '' : `<nav class="tabs" role="tablist" aria-label="Sections">${tabsFor().map(t => `<button class="tab" role="tab" data-act="tab" data-v="${t}" aria-selected="${S.tab === t}">${TAB_LABEL[t]}${(t === 'tickets' || t === 'queue') && activeCount() ? `<span class="count">${activeCount()}</span>` : ''}</button>`).join('')}</nav>`}
+      ${tabsFor().length < 2 ? '' : `<nav class="tabs" role="tablist" aria-label="Sections">${tabsFor().map(t => `<button class="tab" role="tab" data-act="tab" data-v="${t}" aria-selected="${S.tab === t}">${TAB_LABEL[t]}${(t === 'tickets' || t === 'queue') && activeCount() ? `<span class="count">${activeCount()}</span>` : ''}</button>`).join('')}${role() === 'manager' && !simple() ? '<a class="tab" href="/pace">Pace</a>' : ''}</nav>`}
     </div></header>
     <main class="wrap ${simple() ? 'simple' : ''} ${tabsFor().length < 2 ? 'notabs' : ''}">${canSwitch() ? `<div class="toggle full hotel-toggle" role="group" aria-label="Hotel">${myHotels().map(p => `<button type="button" data-act="${p.id === st.property.id ? 'noop' : 'mgrSwitch'}" data-v="${esc(p.id)}" aria-pressed="${p.id === st.property.id}">${esc(p.name)}</button>`).join('')}</div>` : ''}${({ daily: vDaily, linen: vLinen, staff: vStaff, overview: vOverview, rooms: vRooms, tickets: vTickets, queue: vTickets, inspect: vInspect, log: vLog })[S.tab]()}</main>
     ${S.drawer ? drawer() : ''}`;

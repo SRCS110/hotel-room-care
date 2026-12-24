@@ -11,5 +11,7 @@ const securityHeaders = [
 module.exports = {
   reactStrictMode: true,
   poweredByHeader: false,
+  // Ship the pace tracker page with its route (it is read from disk, not served from /public).
+  experimental: { outputFileTracingIncludes: { '/pace': ['./lib/pace/page.html'] } },
   async headers() { return [{ source: '/:path*', headers: securityHeaders }]; }
 };
