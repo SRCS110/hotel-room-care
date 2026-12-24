@@ -12,8 +12,12 @@
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.6 var(--ff-body);overflow-x:clip;font-variant-numeric:tabular-nums}
 ::selection{background:var(--now);color:#fff}
-.bar{background:var(--contrast);color:#fff}.bar>div{max-width:1320px;margin:0 auto;padding:18px clamp(1.25rem,4vw,3.5rem) 14px;display:flex;flex-wrap:wrap;gap:4px 24px;align-items:baseline;justify-content:space-between}
-.bar b{font:400 20px/1.3 var(--ff-display);letter-spacing:.12em;text-transform:uppercase}.bar span{font-size:13px;font-weight:500;letter-spacing:var(--track-caps);text-transform:uppercase;color:var(--brand-terracotta-lt)}
+/* Header: same look as the Room Care header (app/globals.css) */
+.bar{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--line)}.bar>div{max-width:1320px;margin:0 auto;padding:0 clamp(1.25rem,4vw,3.5rem)}
+.bar-top{display:flex;align-items:center;gap:12px;padding-block:12px}.brand{display:grid;gap:2px;font-size:16px}.brand small{font:400 10.5px/1.6 var(--ff-display);letter-spacing:.22em;text-transform:uppercase;color:var(--now)}
+.brand-row{display:flex;align-items:center;gap:2px 10px;flex-wrap:wrap}.brand b{font:400 22px/1.15 var(--ff-display);letter-spacing:var(--track-title);text-transform:uppercase;color:var(--ink);white-space:nowrap}
+.portal-tag{font-size:10.5px;font-weight:500;letter-spacing:var(--track-caps);text-transform:uppercase;padding:4px 9px;background:var(--base-2)}
+#back{margin-left:auto;flex:none;padding:7px 14px;min-height:36px;display:inline-flex;align-items:center;font-size:11.5px;font-weight:500;letter-spacing:var(--track-caps);text-transform:uppercase;text-decoration:none;white-space:nowrap;color:var(--soft)}#back:hover{color:var(--ink)}
 main{max-width:1320px;margin:0 auto;padding:28px clamp(1.25rem,4vw,3.5rem) 72px;display:grid;gap:44px;grid-template-columns:minmax(0,1fr)}
 h1,h2{font-family:var(--ff-display);font-weight:400;text-transform:uppercase;letter-spacing:var(--track-title);color:var(--contrast)}
 h1{font-size:clamp(1.9rem,1.4rem + 2.2vw,3.2rem);line-height:1.12;margin:0;text-wrap:balance;max-width:26ch}
@@ -22,13 +26,13 @@ button,select,input{font:inherit;color:inherit;border-radius:0}button{cursor:poi
 :focus-visible{outline:2px solid var(--now);outline-offset:3px}
 .up{color:var(--good)}.down{color:var(--bad)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style></head><body><div class="bar"><div><b>Stay Santa Rosa</b><span>2027 pace tracker <a id="back" href="/">Back to Room Care</a></span></div><div class="tabs" role="tablist" aria-label="Hotel" id="tabs"></div></div><main>
+</style></head><body><div class="bar"><div><div class="bar-top"><div class="brand"><small>Stay Santa Rosa</small><div class="brand-row"><b>2027 pace tracker</b><span class="portal-tag">Manager</span></div></div><a id="back" href="/" aria-label="Back to Room Care"><span>Back to&nbsp;</span>Room Care</a></div><div class="tabs" role="tablist" aria-label="Hotel" id="tabs"></div></div></div><main>
 
 <style>
 .top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
-.bar>.tabs{padding-top:0;padding-bottom:0;gap:4px;justify-content:flex-start;flex-wrap:nowrap}
-.tabs button{flex:0 1 220px;min-height:50px;padding:0 20px;border:0;border-top:3px solid transparent;background:#333;color:#ddd;font-size:14px;font-weight:500;letter-spacing:.12em;text-transform:uppercase;text-align:left}
-.tabs button:hover{background:#444;color:#fff}.tabs button[aria-selected=true]{background:var(--bg);color:var(--contrast);border-color:var(--now)}.tabs button:focus-visible{outline-offset:-5px}
+.bar .tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+.tabs button{border:0;background:none;padding:12px 14px;font-size:12.5px;font-weight:500;letter-spacing:var(--track-caps);text-transform:uppercase;color:var(--soft);border-bottom:2px solid transparent;white-space:nowrap}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--now)}.tabs button:focus-visible{outline-offset:-3px}
 .btn{font-size:13px;font-weight:500;letter-spacing:var(--track-caps);text-transform:uppercase;min-height:44px}
 .act{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .btn{padding:0 22px;border:1px solid var(--contrast);background:none;color:var(--contrast)}.btn:hover{background:var(--contrast);color:#fff}
@@ -94,7 +98,7 @@ main.cal>:not(#cal,#msg,#pend,style){display:none!important}
 .ag{display:grid;gap:28px}.ag li{display:grid;grid-template-columns:150px minmax(0,1fr) auto;gap:4px 16px;align-items:center}.ag time{font-weight:500}
 .tag{font-size:13px;color:var(--soft)}dialog{border:0;border-top:3px solid var(--now);padding:24px;width:min(480px,calc(100vw - 32px));color:var(--ink);background:var(--bg)}dialog::backdrop{background:rgba(26,26,26,.55)}
 dialog form{display:grid;gap:14px}dialog label{display:grid;gap:4px;font-size:15px}dialog :is(input,select,textarea){width:100%;min-height:44px;border:1px solid #8A8A8A;background:var(--bg);padding:8px 12px;font:inherit;font-size:16px;color:inherit;border-radius:0}dialog .ck{display:flex;gap:10px;align-items:center}dialog .ck input{width:20px;min-height:20px;accent-color:var(--now)}.pair2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-@media(max-width:760px){.grid{display:none}.ag li{grid-template-columns:minmax(0,1fr) auto}.ag time{grid-column:1/-1}.tabs button{padding:0 10px;letter-spacing:.05em}}
+@media(max-width:760px){.grid{display:none}.ag li{grid-template-columns:minmax(0,1fr) auto}.ag time{grid-column:1/-1}.bar-top{padding-block:10px;gap:8px}.brand b{font-size:18px}.portal-tag{font-size:9.5px;padding:3px 6px}#back span{display:none}#back{padding:6px 0;font-size:10px;letter-spacing:.08em;min-height:34px}}
 </style>
 <section id="cal" hidden>
 <div class="calh"><div><h1 id="calt">2027 events</h1><p class="soft" id="cals" style="margin-top:10px"></p></div><div class="act"><button class="btn" id="icsb">Sync Tripleseat</button><button class="btn main" id="evadd">Add event</button></div></div>
@@ -114,7 +118,6 @@ dialog form{display:grid;gap:14px}dialog label{display:grid;gap:4px;font-size:15
 </section>
 </main>
 
-<style>#back{color:#fff;text-decoration:underline;text-underline-offset:4px;display:inline-flex;align-items:center;min-height:32px;margin-left:16px}@media(max-width:760px){#back{margin-left:0}}</style>
 <script>
 // Connects the tracker to /api/pace. Room Care's manager sign-in is checked on the server.
 const paceStore=(()=>{
