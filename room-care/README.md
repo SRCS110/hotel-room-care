@@ -15,7 +15,7 @@ It is built to live at a private address such as `staff.staysantarosa.com`. It i
 | `next.config.js`, `public/robots.txt`, `app/layout.js` | Keep the site out of Google: a `noindex` header on every response, a `Disallow: /` robots file, and a robots meta tag. |
 
 ## Updating an existing install
-- **Dec 23 update (Pace tracker):** run `supabase/migrations/009_pace_tracker.sql` once in the Supabase SQL Editor, then the separate `02_data.sql`. Never commit that data file: it holds revenue. No new environment variables.
+- **Dec 23 update (Pace tracker):** run `supabase/migrations/009_pace_tracker.sql` once in the Supabase SQL Editor, then the separate `02_data.sql`. Never commit that data file: it holds revenue. Add `TRIPLESEAT_ICS_URL` in Vercel for live events.
 - **Dec 14 update (Daily log notepad):** run `supabase/migrations/008_daily_notes.sql` once in the Supabase SQL Editor.
 - **Nov 9 update (Linen):** run `supabase/migrations/006_daily_log_and_linen.sql` once in the Supabase SQL Editor, then deploy.
 - **Oct 30 update (turnover inspection and inspection history):** run `supabase/migrations/003_turnover_inspection.sql`, then `supabase/migrations/004_inspection_history.sql`, once each in the Supabase SQL Editor. Then deploy the new code.
@@ -97,6 +97,7 @@ Maintenance and Housekeeping work tickets with two actions: **comment** and **Ma
 ## Pace tracker (managers only)
 - **Pace** opens `/pace`: 2027 bookings against 2026 for both hotels, plus the events calendar.
 - The page (`app/pace/route.js`) and its data (`app/api/pace/route.js`) both check for a manager login on the server.
+- **Tripleseat events** sync from the live calendar feed whenever a manager opens the tracker, or with **Sync Tripleseat** on the Calendar tab. Set `TRIPLESEAT_ICS_URL` in Vercel to the feed address. Don't commit it: anyone with the address can read the calendar.
 - Unlike the other tables, every `pace_` table has row level security **on**. Leave it on.
 
 ## English / Español
