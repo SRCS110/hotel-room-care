@@ -98,6 +98,7 @@ Maintenance and Housekeeping work tickets with two actions: **comment** and **Ma
 - **Pace** opens `/pace`: 2027 bookings against 2026 for both hotels, plus the events calendar.
 - The page (`app/pace/route.js`) and its data (`app/api/pace/route.js`) both check for a manager login on the server.
 - **Tripleseat events** sync from the live calendar feed whenever a manager opens the tracker, or with **Sync Tripleseat** on the Calendar tab. Set `TRIPLESEAT_ICS_URL` in Vercel to the feed address. Don't commit it: anyone with the address can read the calendar.
+- **Emailed reports:** Stayntouch emails Business on the Books to `pace@reports.staysantarosa.com`. Resend receives it and calls `/api/inbound/resend`, which checks the signature, sender, hotel and totals before saving. Set `RESEND_API_KEY` and `RESEND_WEBHOOK_SECRET` in Vercel and run `supabase/migrations/010_pace_imports.sql`. Nights a report leaves out keep their last known numbers.
 - Unlike the other tables, every `pace_` table has row level security **on**. Leave it on.
 
 ## English / Español

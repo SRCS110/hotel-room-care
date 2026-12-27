@@ -196,7 +196,10 @@ function table(c,T,L){const k=st.m,g=M[k].g,fm=i=>{const x=c.fin[i];return x?g({
  const row=(n,a,b,z,p)=>`<tr><td>${n}</td><td>${c.l?f(k,b):'n/a'}</td><td>${f(k,a)}</td><td>${c.l?diff(k,a,b):'n/a'}</td><td>${c.q?diff(k,a,p):'n/a'}</td><td>${z==null?'<span class="soft">not in</span>':f(k,z)}</td></tr>`;
  $('tb').innerHTML=`<thead><tr><th>Month</th><th>Same time last year</th><th>2027 on the books</th><th>Change</th><th>${c.p?'Since '+nd(c.p.date).split(',')[0]:'Since last report'}</th><th>2026 final</th></tr></thead><tbody>`+MO.map((n,i)=>row(n,g(c.n[i]),c.l&&g(c.l[i]),fm(i),c.q&&g(c.q[i]))).join('')+`</tbody><tfoot>${row('Year',g(T),L&&g(L),pc&&g(pc),Q&&g(Q))}</tfoot>`}
 
+let IMP=[];const impOf=h=>IMP.filter(x=>x.hotel_id===h||!x.hotel_id),when=t=>new Date(t).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+async function imports(){try{const r=await fetch('/api/pace/imports',{credentials:'same-origin'});if(r.ok){IMP=(await r.json()).items||[];if(loaded)draw()}}catch(e){}}
 function notes(c){const w=[];
+ if(!inPdf){const L=impOf(st.h),ok=L.find(x=>x.status==='saved'),no=L.find(x=>x.status==='held');if(no&&(!ok||no.received_at>ok.received_at))w.push(`<b>The report emailed ${when(no.received_at)} wasn’t added.</b> ${esc(no.note)}`);if(ok&&Date.now()-new Date(ok.received_at)>36*36e5)w.push(`<b>No report has arrived by email since ${when(ok.received_at)}.</b> Check the schedule in Stayntouch.`)}
  if(c.l){c.n.forEach((m,i)=>{const l=c.l[i];if(l.rev-m.rev>1)w.push(`<b>${MO[i]} revenue is ${usd(l.rev-m.rev)} behind</b> the same time last year.`);else if(l.rn-m.rn>=5)w.push(`<b>${MO[i]} has ${l.rn-m.rn} fewer room nights</b> than the same time last year. Rate is making up the difference.`)})}
  const z=c.n.map((m,i)=>[MO[i],m.zero]).filter(x=>x[1]);if(z.length&&!inPdf)w.push(`<b>${z.reduce((a,x)=>a+x[1],0)} group block nights are at $0${$('zer').checked?'':' and left out of the totals'}:</b> ${z.map(x=>x[0]+' '+x[1]).join(', ')}. ${$('zer').checked?'Loading their rates will raise 2027 revenue.':'Load their rates to count them.'}`);
  const t=tests(c.s);if(t.length)w.push(`<b>${t.reduce((a,x)=>a+x.rn,0)} test booking nights are still on the books</b>, worth ${usd(t.reduce((a,x)=>a+x.rev,0))}: ${t.map(x=>nd(x.day).split(',')[0]).join(', ')}. Cancel them in Stayntouch.`);
@@ -224,16 +227,17 @@ const num=s=>{const v=parseFloat(String(s||'').replace(/[$,\s]/g,''));return isF
 const loc=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const runDate=n=>{const m=/(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)(?=\D*$)/.exec(n);return m?loc(new Date(Date.UTC(m[1],m[2]-1,m[3],m[4],m[5],m[6]))):loc(new Date())};
 const isTest=x=>{const g=String(x).toLowerCase().replace(/[\s,]/g,'');return g==='testtest'||g==='testtony'||g==='probepentest'||g==='holdhold'||g==='ghostsojern'};
-function read(name,text){const R=csv(text);
+function read(name,text){let R=csv(text),gen=null;
+ if(/^hotel code$/i.test((R[0]||[])[0]||'')){gen=iso((R[1]||[])[2]);R=R.slice(2)} // scheduled files start with a hotel line
  if(R[0]&&/^date$/i.test(R[0][0])&&/^RMS$/i.test(R[0][1]||'')){const days={},by={};let rooms=0,tot=null,rn=0,rev=0,cnt=0;
   for(const r of R){if(/^TOTALS/i.test(r[0]))tot=[num(r[1]),num(r[5])];const k=iso(r[0]);if(!k)continue;cnt++;const a=num(r[1]),v=num(r[5]),p=num(r[7]),b=num(r[8]),gv=num(r[9]);rooms=Math.max(rooms,a+num(r[3])+num(r[4]));rn+=a;rev+=v;by[k.slice(0,4)]=(by[k.slice(0,4)]||0)+1;if(a||v)days[k]=[a,v,b,b?Math.round(gv*b/(p+b)*100)/100:0]}
   if(!cnt)throw'No dated rows were found in this file.';
   const h=Object.keys(H).find(x=>H[x].rooms===rooms);if(!h)throw`This report shows ${rooms} rooms, which doesn't match either hotel.`;
   if(tot&&(Math.abs(tot[0]-rn)>.5||Math.abs(tot[1]-rev)>1))throw'The daily rows don’t add up to the printed totals, so it wasn’t loaded. Export it again.';
-  if((by[TY]||0)>(by[LY]||0)){const full=by[TY]>=365,date=runDate(name),cov=full?null:R.map(r=>iso(r[0])).filter(Boolean);
+  if((by[TY]||0)>(by[LY]||0)){const full=by[TY]>=365,date=gen||runDate(name),cov=full?null:R.map(r=>iso(r[0])).filter(k=>k&&k.startsWith(TY+'-'));for(const k in days)if(!k.startsWith(TY+'-'))delete days[k];
   if(cov&&!D.snap[`${h}_${date}`])throw`This covers only ${by[TY]} days of 2027. Export 01/01/2027 to 12/31/2027 so the other months aren’t lost.`;
   return{kind:'bob',h,date,days,cov,note:`${rn.toLocaleString()} room nights, ${usd(rev)}`+(full?'':`. It covers ${by[TY]} days, so only those dates will be updated in the ${nd(date)} report. The rest stay as they are.`)}}
-  const date=runDate(name),mon=MO.map((_,i)=>{const p=`${LY}-${pad(i+1)}`,n=dim(LY,i+1);if(`${p}-${pad(n)}`>=date)return null;let c=0,a=0,v=0;for(const r of R){const k=iso(r[0]);if(k&&k.startsWith(p)){c++;a+=num(r[1]);v+=num(r[5])}}return c===n?[a,Math.round(v*100)/100]:null});
+  const date=gen||runDate(name),mon=MO.map((_,i)=>{const p=`${LY}-${pad(i+1)}`,n=dim(LY,i+1);if(`${p}-${pad(n)}`>=date)return null;let c=0,a=0,v=0;for(const r of R){const k=iso(r[0]);if(k&&k.startsWith(p)){c++;a+=num(r[1]);v+=num(r[5])}}return c===n?[a,Math.round(v*100)/100]:null});
   if(!mon.some(Boolean))throw'This 2026 report has no full, finished months.';
   const daily={};for(const r of R){const k=iso(r[0]);if(k&&k.startsWith(LY+'-')&&k<date)daily[k]=num(r[1])}
   return{kind:'fin',h,months:mon,daily,note:`Full 2026 months: ${mon.map((x,i)=>x&&MO[i]).filter(Boolean).join(', ')}`}}
@@ -400,7 +404,7 @@ draw();
  db=await paceStore.use('db');
  if(!db){clearTimeout(slow);loaded=true;draw();$('head').textContent='Saved reports can’t load';$('sub').textContent='Reload the page and sign in.';return}
  let need=new Set(['snapshots','lastyear','finals','settings','calendar']);
- const on=(col,fn)=>db.collection(col).onSnapshot(q=>{fn(q.docs);need.delete(col);if(!need.size&&!loaded){loaded=true;clearTimeout(slow);setTimeout(tsSync,0)}draw()},()=>say('Saved reports couldn’t be loaded. Reload the page to try again.',true));
+ const on=(col,fn)=>db.collection(col).onSnapshot(q=>{fn(q.docs);need.delete(col);if(!need.size&&!loaded){loaded=true;clearTimeout(slow);imports();setTimeout(tsSync,0)}draw()},()=>say('Saved reports couldn’t be loaded. Reload the page to try again.',true));
  on('snapshots',d=>{D.snap={};d.forEach(x=>{const v=x.data();try{if(H[v.hotel])D.snap[x.id]={hotel:v.hotel,date:v.date,blocks:v.blocks,days:JSON.parse(v.days)}}catch(e){}})});
  on('lastyear',d=>{D.ly={};d.forEach(x=>{try{D.ly[x.id]={through:x.data().through,rows:JSON.parse(x.data().rows)}}catch(e){}})});
  on('finals',d=>{D.fin={};d.forEach(x=>{try{D.fin[x.id]={months:JSON.parse(x.data().months)}}catch(e){}})});

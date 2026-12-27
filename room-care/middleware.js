@@ -2,8 +2,8 @@ import { NextResponse } from 'next/server';
 import { readToken } from './lib/token';
 import { SESSION_COOKIE } from './lib/constants';
 
-// Routes reachable without a session: the sign-in page and the sign-in call.
-const PUBLIC = ['/login', '/api/login'];
+// Routes reachable without a session: the sign-in page, the sign-in call, and Resend's webhook (it checks its own signature).
+const PUBLIC = ['/login', '/api/login', '/api/inbound/resend'];
 
 export async function middleware(req) {
   const { pathname } = req.nextUrl;
