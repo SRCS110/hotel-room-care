@@ -43,16 +43,16 @@ async function openMail(id) {
   if (!f.ok) throw new Error(`Attachment answered ${f.status}`);
   return { mail, text: await f.text(), filename: files[0].filename };
 }
-// Room counts for the Linen page. A problem here never blocks the report itself.
+// Which report fills which number is listed in lib/nights.js. A problem here never blocks the report itself.
 const nights = (property, rows) => q(db().rpc('occupancy_save', { p_property: property, p_rows: rows })).catch(e => console.error('occupancy_nights', e.message));
 async function importPace(text) {
   const rep = readBob(text);
-  if (rep.past) { await nights(rep.hotel, rep.nights); return rep; }
+  if (rep.past) { await nights(rep.hotel, rep.nights); console.log('report loaded: past nights', rep.hotel, rep.nights.length); return rep; }
   try {
     const doc = mergeBob(rep, (await q(db().rpc('pace_read'))).snapshots);
     await q(db().rpc('pace_save', { p_path: `snapshots/${doc.hotel}_${doc.date}`, p_doc: doc }));
   } catch (e) { throw Object.assign(e, { rep }); }
-  await nights(rep.hotel, rep.nights);
+  console.log('report loaded: business on the books', rep.hotel, rep.date);
   return rep;
 }
 const localDay = at => new Date(at).toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
@@ -65,11 +65,13 @@ async function importForecast(text, at, filename) {
   const sizes = Object.fromEntries(Object.entries(await roomLists()).map(([p, l]) => [p, l.length]));
   const rep = readForecast(text, sizes, localDay(at), filename);
   await q(db().rpc('forecast_save', { p_property: rep.property, p_at: at, p_rows: rep.rows }));
+  console.log('report loaded: forecast', rep.property, rep.rows[0].night, 'to', rep.rows[rep.rows.length - 1].night);
 }
 async function importRooms(text, at) {
   const hotels = await roomLists(), night = localDay(at), rep = readRoomStatus(text, hotels, night);
   const newest = await q(db().rpc('room_status_save', { p_property: rep.property, p_at: at, p_rows: rep.rows }));
   await nights(rep.property, [{ night, departures: rep.departures, ...(newest === false ? {} : { in_house: rep.inHouse }) }]);
+  console.log('report loaded: room status', rep.property, newest === false ? '(older than the saved one)' : '');
 }
 const log = row => q(db().from('pace_imports').upsert(row, { onConflict: 'email_id' })).catch(e => console.error('pace_imports', e.message));
 

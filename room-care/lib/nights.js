@@ -1,14 +1,15 @@
 import 'server-only';
 import { db, q } from './db';
 
-const most = (a, b) => (a == null ? b ?? null : b == null ? a : Math.max(a, b));
-
-// Stayntouch's counts by night. Arrivals come only from the forecast: Room Status misses every reservation that has no room yet.
-// Departures use the higher of the forecast and Room Status, which also sees guests who leave early.
+// Stayntouch's counts by night. One source per number:
+//   Forecast (fc_*): arrivals, departures and occupied rooms, for the Daily log and Linen. Each file starts the day after it's sent.
+//   Room Status (departures, in_house): Daily log only, and only on days no forecast covers. Never arrivals: it misses reservations with no room yet.
+//   booked, available: past nights only, from a Business on the Books run for past dates.
 export async function nightCounts(property, from, to) {
-  const rows = await q(db().from('occupancy_nights').select('*').eq('property_id', property).gte('night', from).lte('night', to)).catch(() => []);
+  const rows = await q(db().from('occupancy_nights').select('*').eq('property_id', property).gte('night', from).lte('night', to));
   return Object.fromEntries(rows.map(o => [o.night, {
-    booked: o.booked ?? null, available: o.available ?? null,
-    arrivals: o.fc_arrivals ?? null, departures: most(o.fc_departures, o.departures), inhouse: o.in_house ?? o.fc_in_house ?? null
+    forecast: o.fc_at ? { arrivals: o.fc_arrivals, departures: o.fc_departures, occupied: o.fc_in_house } : null,
+    roomStatus: { departures: o.departures ?? null, occupied: o.in_house ?? null },
+    books: { booked: o.booked ?? null, available: o.available ?? null }
   }]));
 }

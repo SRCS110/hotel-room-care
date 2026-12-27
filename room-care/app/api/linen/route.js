@@ -26,9 +26,13 @@ export async function GET(req) {
       q(db().from('pace_daily_rooms').select('stay_date,rooms').eq('hotel_id', s.property).gte('stay_date', shift(-3)).lte('stay_date', shift(6))).catch(() => [])
     ]);
     const w = rows[0];
-    // Past nights: rooms left unsold = all rooms minus rooms sold (Pace's nightly history). A Stayntouch report for the night wins.
-    const nights = Object.fromEntries(sold.map(d => [d.stay_date, { booked: d.rooms, available: Math.max(0, rooms.length - d.rooms), arrivals: null, departures: null }]));
-    for (const [k, o] of Object.entries(occ)) nights[k] = { booked: o.booked ?? nights[k]?.booked ?? null, available: o.available ?? nights[k]?.available ?? null, arrivals: o.arrivals, departures: o.departures };
+    // Linen runs on the forecast. Past nights it never covered use the rooms sold that night; everything else stays blank.
+    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' }), all = rooms.length, nights = {};
+    for (const d of sold) if (d.stay_date < today) nights[d.stay_date] = { booked: d.rooms, available: Math.max(0, all - d.rooms), arrivals: null, departures: null };
+    for (const [k, { forecast: f, books: b }] of Object.entries(occ)) {
+      if (f) nights[k] = { booked: f.occupied, available: Math.max(0, all - f.occupied), arrivals: f.arrivals, departures: f.departures };
+      else if (k < today && b.booked !== null) nights[k] = { ...b, arrivals: null, departures: null };
+    }
     return json({
       week, roomCount: rooms.length,
       items: items.map(i => ({ id: i.id, name: i.name, par: Number(i.par), price: Number(i.unit_price), bundle: i.bundle_size, active: i.active })),

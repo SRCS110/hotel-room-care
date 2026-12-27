@@ -499,7 +499,7 @@ export function start(app, mode) {
       <button class="btn small" data-act="linenSettings">${S.linenSettings ? 'Hide item settings' : 'Item settings'}</button></div></div>
     ${S.linenSettings ? linenSettings() : ''}
     <section class="panel"><div class="panel-h"><h3>Rooms</h3><span class="muted" style="font-size:13px">Rooms serviced = departures + pickup</span></div>
-      ${hasOcc ? '<p class="muted lin-note">Shaded boxes are filled in from Stayntouch. Type a number to replace one.</p>' : ''}
+      ${hasOcc ? '<p class="muted lin-note">Shaded boxes are filled in from the Stayntouch forecast. Type a number to replace one.</p>' : ''}
       <div class="tbl-wrap"><table class="lin"><thead><tr>${dayHead}</tr></thead><tbody>
         ${hasOcc ? `<tr class="muted"><td>Rooms booked</td>${days.map(d => `<td class="num">${linAuto(d, 'booked')}</td>`).join('')}<td class="num">${days.reduce((a, d) => a + nv(linAuto(d, 'booked')), 0)}</td></tr>` : ''}
         <tr><td>Rooms to sell</td>${E.days.map((d, i) => `<td>${inp(`ld-${i}-rooms_to_sell`, d.rooms_to_sell, linAuto(days[i], 'available'))}</td>`).join('')}<td></td></tr>
