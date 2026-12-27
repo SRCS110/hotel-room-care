@@ -69,7 +69,7 @@ async function importForecast(text, at, filename) {
 async function importRooms(text, at) {
   const hotels = await roomLists(), night = localDay(at), rep = readRoomStatus(text, hotels, night);
   const newest = await q(db().rpc('room_status_save', { p_property: rep.property, p_at: at, p_rows: rep.rows }));
-  await nights(rep.property, [{ night, departures: rep.departures, ...(newest === false ? {} : { arrivals: rep.arrivals, in_house: rep.inHouse }) }]);
+  await nights(rep.property, [{ night, departures: rep.departures, ...(newest === false ? {} : { in_house: rep.inHouse }) }]);
 }
 const log = row => q(db().from('pace_imports').upsert(row, { onConflict: 'email_id' })).catch(e => console.error('pace_imports', e.message));
 

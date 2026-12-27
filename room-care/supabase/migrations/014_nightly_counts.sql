@@ -2,7 +2,7 @@
 -- Run once in Supabase > SQL Editor. Safe to run again.
 begin;
 alter table occupancy_nights
-  add column if not exists arrivals int,       -- Room Status: checked in that day plus still expected
+  add column if not exists arrivals int,       -- not used: Room Status only sees assigned rooms
   add column if not exists in_house int,       -- Room Status: occupied rooms in that day's newest report
   add column if not exists fc_arrivals int,    -- 7-day Forecast
   add column if not exists fc_departures int,
