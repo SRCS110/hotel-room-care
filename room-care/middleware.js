@@ -22,6 +22,6 @@ export async function middleware(req) {
 }
 
 export const config = {
-  // Everything except Next's static files, robots.txt and the icon.
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|icon.svg|robots.txt).*)']
+  // Everything except Next's static files, robots.txt and the icons.
+  matcher: ['/((?!_next/static|_next/image|favicon.ico|favicon-32.png|apple-touch-icon.png|icon.svg|robots.txt).*)']
 };

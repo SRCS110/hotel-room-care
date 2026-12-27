@@ -4,7 +4,11 @@ export const metadata = {
   title: 'Room Care · Stay Santa Rosa',
   description: '',
   robots: { index: false, follow: false, nocache: true, googleBot: { index: false, follow: false, noimageindex: true } },
-  referrer: 'no-referrer'
+  referrer: 'no-referrer',
+  icons: {
+    icon: [{ url: '/favicon.ico', sizes: '48x48' }, { url: '/favicon-32.png', sizes: '32x32', type: 'image/png' }, { url: '/icon.svg', type: 'image/svg+xml' }],
+    apple: '/apple-touch-icon.png'
+  }
 };
 export const viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#1A1A1A' };
 
