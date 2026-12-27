@@ -70,8 +70,12 @@ export async function POST(req) {
   if (ev.type !== 'email.received' || !/^[\w-]{8,64}$/.test(id)) return json({ ok: true });
   const to = [...(d.to || []), ...(d.cc || []), ...(d.bcc || []), ...(d.received_for || [])].map(bare), pace = to.some(a => a.startsWith('pace@'));
   if (!pace && !to.some(a => a.startsWith('rooms@'))) return json({ ok: true });
-  const seen = await q(db().from('pace_imports').select('status').eq('email_id', id).limit(1)).catch(() => []);
-  if (seen[0]?.status === 'saved') return json({ ok: true });
+  // A replayed email is read again only if it's still that hotel's newest saved report, so an old one can't undo newer numbers.
+  const seen = await q(db().from('pace_imports').select('status,hotel_id').eq('email_id', id).limit(1)).catch(() => []);
+  if (seen[0]?.status === 'saved') {
+    const last = await q(db().from('pace_imports').select('email_id').eq('hotel_id', seen[0].hotel_id).eq('status', 'saved').order('received_at', { ascending: false }).limit(1));
+    if (last[0]?.email_id !== id) return json({ ok: true });
+  }
   try {
     const { mail, text } = await openMail(id);
     if (!isBob(text)) {
