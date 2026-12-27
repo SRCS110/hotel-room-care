@@ -42,7 +42,9 @@ export async function GET() {
     let lq = db().from('activity_log').select('id,room_id,kind,department,staff_id,ticket_id,inspection_id,summary,created_at')
       .in('room_id', roomIds).order('created_at', { ascending: false }).limit(400);
     if (!seesAll) lq = lq.or(`department.is.null,department.eq.${me.portal}`);
-    const [tickets, ooo, inspections, log] = await Promise.all([q(tq), q(oooQ), q(iq), q(lq)]);
+    // Latest Stayntouch room status. Missing table or no report yet: the app just doesn't show the In house view.
+    const hq = q(db().from('room_status').select('number,front,hk,service,service_until,reported_at').eq('property_id', prop.id)).catch(() => []);
+    const [tickets, ooo, inspections, log, house] = await Promise.all([q(tq), q(oooQ), q(iq), q(lq), hq]);
 
     const groups = [];
     checklist.forEach(c => { let g = groups.find(x => x.group === c.grp); if (!g) groups.push(g = { group: c.grp, items: [] }); g.items.push({ id: c.id, label: c.label }); });
@@ -57,6 +59,7 @@ export async function GET() {
       rooms: rooms.filter(r => r.kind !== 'area').map(r => r.number),
       areas: rooms.filter(r => r.kind === 'area').map(r => r.number),
       oooRooms: [...new Set(ooo.map(o => roomNo[o.room_id]))],
+      house: house.length ? { at: ms(house[0].reported_at), rooms: Object.fromEntries(house.map(h => [h.number, { front: h.front, hk: h.hk, service: h.service, until: h.service_until }])) } : null,
       checklist: groups,
       staff: staffAll.filter(x => x.property_id === prop.id && (me.portal === 'manager' || x.active)).map(x => ({
         otherHotels: staffAll.filter(o => o.id !== x.id && o.active && o.portal === x.portal && o.name === x.name && o.property_id !== prop.id).map(o => o.property_id),

@@ -1,13 +1,16 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { db, q } from '@/lib/db';
 import { json, fail } from '@/lib/session';
-import { readBob, mergeBob } from '@/lib/pace/bob';
+import { isBob, readBob, mergeBob } from '@/lib/pace/bob';
+import { isRoomStatus, readRoomStatus } from '@/lib/roomStatus';
+import { held } from '@/lib/csv';
 
 export const dynamic = 'force-dynamic';
 export const fetchCache = 'force-no-store';
 export const maxDuration = 30;
 
-// Stayntouch emails its scheduled reports to pace@reports.staysantarosa.com. Resend receives them and calls this address.
+// Stayntouch emails its scheduled reports to pace@ and rooms@reports.staysantarosa.com. Resend receives them and calls this address.
+// The Room Status report contains guest names. The file is read in memory only: never log, save or return its contents.
 // No sign-in here: every call must carry Resend's signature, and every email must be a verified one from Stayntouch.
 const SENDER = 'admin@stayntouch.com', API = 'https://api.resend.com/emails/receiving/';
 
@@ -25,10 +28,10 @@ async function resend(path) {
   if (!r.ok) throw new Error(`Resend answered ${r.status}`);
   return r.json();
 }
-const held = m => Object.assign(new Error(m), { held: true });
 const bare = a => (/<([^>]+)>/.exec(a || '')?.[1] || a || '').trim().toLowerCase();
 
-async function importPace(id) {
+// Returns { mail, text } for a verified email with one CSV.
+async function openMail(id) {
   const mail = await resend(id), au = mail.authentication || {};
   if (bare(mail.from) !== SENDER) throw held('An email came from an address other than Stayntouch.');
   if (au.dkim !== 'pass' && au.dmarc !== 'pass') throw held(`The email couldn’t be verified as coming from Stayntouch (SPF ${au.spf || 'unknown'}, DKIM ${au.dkim || 'unknown'}, DMARC ${au.dmarc || 'unknown'}).`);
@@ -37,12 +40,21 @@ async function importPace(id) {
   if (files[0].size > 2e6 || !/^https:\/\//.test(files[0].download_url || '')) throw held('The attached file couldn’t be read.');
   const f = await fetch(files[0].download_url, { cache: 'no-store', signal: AbortSignal.timeout(10000) });
   if (!f.ok) throw new Error(`Attachment answered ${f.status}`);
-  const rep = readBob(await f.text());
+  return { mail, text: await f.text() };
+}
+async function importPace(text) {
+  const rep = readBob(text);
   try {
     const doc = mergeBob(rep, (await q(db().rpc('pace_read'))).snapshots);
     await q(db().rpc('pace_save', { p_path: `snapshots/${doc.hotel}_${doc.date}`, p_doc: doc }));
   } catch (e) { throw Object.assign(e, { rep }); }
   return rep;
+}
+async function importRooms(text, at) {
+  const list = await q(db().from('rooms').select('property_id,number').eq('kind', 'room')), hotels = {};
+  for (const r of list) (hotels[r.property_id] ||= []).push(r.number);
+  const rep = readRoomStatus(text, hotels);
+  await q(db().rpc('room_status_save', { p_property: rep.property, p_at: at, p_rows: rep.rows }));
 }
 const log = row => q(db().from('pace_imports').upsert(row, { onConflict: 'email_id' })).catch(e => console.error('pace_imports', e.message));
 
@@ -52,16 +64,23 @@ export async function POST(req) {
   let ev; try { ev = JSON.parse(raw); } catch { return fail('Bad request.'); }
   const d = ev.data || {}, id = String(d.email_id || '');
   if (ev.type !== 'email.received' || !/^[\w-]{8,64}$/.test(id)) return json({ ok: true });
-  if (![...(d.to || []), ...(d.cc || []), ...(d.bcc || []), ...(d.received_for || [])].some(a => bare(a).startsWith('pace@'))) return json({ ok: true });
+  const to = [...(d.to || []), ...(d.cc || []), ...(d.bcc || []), ...(d.received_for || [])].map(bare), pace = to.some(a => a.startsWith('pace@'));
+  if (!pace && !to.some(a => a.startsWith('rooms@'))) return json({ ok: true });
   const seen = await q(db().from('pace_imports').select('status').eq('email_id', id).limit(1)).catch(() => []);
   if (seen[0]?.status === 'saved') return json({ ok: true });
   try {
-    const rep = await importPace(id);
+    const { mail, text } = await openMail(id);
+    if (!isBob(text)) {
+      if (!isRoomStatus(text)) throw held('The file isn’t a report this app reads.');
+      await importRooms(text, new Date(mail.created_at || Date.now()).toISOString());
+      return json({ ok: true });
+    }
+    const rep = await importPace(text);
     await log({ email_id: id, hotel_id: rep.hotel, report_date: rep.date, status: 'saved', note: '' });
   } catch (e) {
-    console.error('pace import', id, e.message);
+    console.error('report import', id, e.message);
     if (!e.held) return fail('Try again.', 500); // Resend sends it again later
-    await log({ email_id: id, hotel_id: e.rep?.hotel || null, report_date: e.rep?.date || null, status: 'held', note: e.message.slice(0, 300) });
+    if (pace) await log({ email_id: id, hotel_id: e.rep?.hotel || null, report_date: e.rep?.date || null, status: 'held', note: e.message.slice(0, 300) });
   }
   return json({ ok: true });
 }

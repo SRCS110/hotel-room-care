@@ -1,24 +1,13 @@
 // Reads a scheduled Stayntouch "Business on the Books" CSV on the server.
 // Same columns and checks as the manual upload in page.html (function read); change both together.
+import { csv, iso, held as bad } from '../csv';
+
 const YEAR = 2027;
 export const HOTELS = { arthouse: { rooms: 36, name: /art\s*house/i }, hotele: { rooms: 39, name: /hotel\s*e\b/i } };
 
-function csv(t) {
-  const R = []; let r = [], c = '', q = false; t = t.replace(/^\uFEFF/, '');
-  for (let i = 0; i < t.length; i++) {
-    const x = t[i];
-    if (q) { if (x === '"') { if (t[i + 1] === '"') { c += '"'; i++; } else q = false; } else c += x; }
-    else if (x === '"') q = true;
-    else if (x === ',') { r.push(c); c = ''; }
-    else if (x === '\n') { r.push(c); R.push(r); r = []; c = ''; }
-    else if (x !== '\r') c += x;
-  }
-  if (c || r.length) { r.push(c); R.push(r); }
-  return R;
-}
 const num = s => { const v = parseFloat(String(s || '').replace(/[$,\s]/g, '')); return Number.isFinite(v) ? v : 0; };
-const iso = s => { const m = /^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/.exec(s || ''); return m ? `${m[3]}-${m[1].padStart(2, '0')}-${m[2].padStart(2, '0')}` : null; };
-const bad = m => Object.assign(new Error(m), { held: true });
+
+export const isBob = text => csv(text).slice(0, 8).some(r => /^date$/i.test(r[0] || '') && /^rms$/i.test(r[1] || ''));
 
 // Returns { hotel, date, covered: [2027 nights in the file], days }. Throws an error with .held when the file shouldn't be saved.
 export function readBob(text) {

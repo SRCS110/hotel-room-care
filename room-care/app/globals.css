@@ -123,6 +123,7 @@ main{padding-block:28px 72px;display:grid;gap:22px}
 .room.s-ok .st{background:var(--ok)} .room.s-due .st{background:var(--warn)} .room.s-tk .st{background:var(--info)} .room.s-ooo .st{background:var(--bad)}
 .room.s-ooo{background:var(--bad-soft);border-color:color-mix(in srgb,var(--bad) 35%,var(--line))}
 .room.dim{opacity:.28}
+.grid.house .room::before{border-color:var(--ink)} .grid.house .room.in::before{background:var(--ink)} .grid.house .room .meta+.meta{margin-top:-2px}
 .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
 .legend i{display:inline-block;width:14px;height:3px;margin-right:6px;vertical-align:middle}
 
