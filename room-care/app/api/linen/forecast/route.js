@@ -17,7 +17,7 @@ export async function POST(req) {
     const now = new Date().toISOString(), r = isManagerReport(b.text) ? await importManagerReport(b.text, now) : await importForecast(b.text, now, String(b.name || '').slice(0, 120));
     const p = (await q(db().from('properties').select('name').eq('id', r.property).limit(1)))[0];
     const day = d => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
-    return json({ ok: true, property: r.property, message: `${p?.name || r.property}: ${r.from === r.to ? `${day(r.from)} loaded` : `forecast loaded for ${day(r.from)} to ${day(r.to)}`}` });
+    return json({ ok: true, property: r.property, message: `${p?.name || r.property}: ${r.from === r.to ? `${day(r.from)} loaded` : `forecast loaded for ${day(r.from)} to ${day(r.to)}${r.kept ? `. ${r.kept} past day${r.kept === 1 ? '' : 's'} already final, left as is` : ''}`}` });
   } catch (e) {
     if (e.held) return fail(e.message);
     console.error(e); return fail(`Could not load the forecast. ${setupHint(e)}`, 500);
