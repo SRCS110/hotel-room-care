@@ -1,5 +1,5 @@
 // Reads a Stayntouch Forecast CSV: arrivals, departures and occupied rooms per night.
-// The nightly one covers the next 7 nights, starting tomorrow. One run for past dates fills in what really happened.
+// The nightly one covers the next 30 nights, starting tomorrow. Any length works. One run for past dates fills in what really happened.
 import { csv, iso, held } from './csv';
 
 const norm = s => String(s || '').toUpperCase().replace(/\s+/g, ' ').trim();
@@ -14,7 +14,7 @@ export function readForecast(text, hotels, today, filename = '') {
   const R = csv(text), h = head(R);
   if (h < 0) throw held('The file isn’t a Forecast CSV.');
   const at = k => R[h].findIndex(c => norm(c) === k), [ia, id, io, ip] = ['ARR', 'DEP', 'OCC', 'OCC %'].map(at);
-  const int = v => { const s = String(v ?? '').trim(); if (!/^\d{1,3}$/.test(s)) throw held('The forecast has a count that isn’t a whole number.'); return Number(s); };
+  const int = v => { const s = String(v ?? '').trim(); if (!/^\d{1,4}$/.test(s)) throw held('The forecast has a count that isn’t a whole number.'); return Number(s); };
   const rows = []; let tot = null;
   for (const r of R.slice(h + 1)) {
     if (/^TOTALS?$/.test(norm(r[0]))) { tot = [int(r[ia]), int(r[id])]; break; }
