@@ -494,7 +494,7 @@ export function start(app, mode) {
     const E = L.edit, C = linenCalc(), rc = L.data.roomCount || 1;
     const preDates = [addDays(w, -3), addDays(w, -2), addDays(w, -1)];
     const today = ymd(Date.now());
-    const inp = (id, v) => `<input id="${id}" class="cell" type="number" inputmode="decimal" min="0" step="any" value="${v ?? ''}">`;
+    const inp = (id, v) => `<input id="${id}" class="cell" type="text" inputmode="decimal" autocomplete="off" maxlength="7" value="${v ?? ''}">`;
     const gaps = [...preDates, ...days].filter((d, i) => d < today && linRoom(d, 'departures', (i < 3 ? E.preDays[i] : E.days[i - 3]).departures) === '');
     const hasOcc = Object.keys(L.data.occ || {}).length > 0;
     const dayHead = `<th></th>${days.map(d => `<th data-user>${esc(dShort(d))}</th>`).join('')}<th>Total</th>`;
@@ -536,9 +536,9 @@ export function start(app, mode) {
     return `<section class="panel"><div class="panel-h"><h3>Item settings</h3><span class="muted" style="font-size:13px">Par = pieces per room serviced</span></div>
       <div class="tbl-wrap"><table class="lin"><thead><tr><th>Item</th><th>Par</th><th>Unit price</th><th>Per bundle</th><th>Active</th></tr></thead><tbody>
       ${items.map((it, k) => `<tr><td><input id="li-${k}-name" class="cell wide" type="text" maxlength="40" value="${esc(it.name)}"></td>
-        <td><input id="li-${k}-par" class="cell" type="number" step="any" min="0" value="${it.par}"></td>
-        <td><input id="li-${k}-price" class="cell" type="number" step="any" min="0" value="${it.price}"></td>
-        <td><input id="li-${k}-bundle" class="cell" type="number" min="0" value="${it.bundle ?? ''}"></td>
+        <td><input id="li-${k}-par" class="cell" type="text" inputmode="decimal" autocomplete="off" maxlength="7" value="${it.par}"></td>
+        <td><input id="li-${k}-price" class="cell" type="text" inputmode="decimal" autocomplete="off" maxlength="7" value="${it.price}"></td>
+        <td><input id="li-${k}-bundle" class="cell" type="text" inputmode="decimal" autocomplete="off" maxlength="7" value="${it.bundle ?? ''}"></td>
         <td><input id="li-${k}-active" type="checkbox" ${it.active ? 'checked' : ''} aria-label="Active"></td></tr>`).join('')}
       </tbody></table></div>
       <div class="actions" style="padding:12px 16px"><button class="btn small" data-act="linenAddItem">Add item</button><button class="btn small primary" data-act="linenSaveItems">Save items</button></div></section>`;
@@ -731,6 +731,11 @@ export function start(app, mode) {
   }
   function onInput(e) {
     const id = e.target.id;
+    // Linen numbers are text boxes on purpose: browsers don't report the cursor in number boxes, so it jumped to the front on each redraw.
+    if (e.target.classList?.contains('cell') && e.target.inputMode === 'decimal') {
+      const t = e.target, tidy = x => x.replace(/[^\d.]/g, '').replace(/(\..*)\./g, '$1'), clean = tidy(t.value);
+      if (clean !== t.value) { const pos = tidy(t.value.slice(0, t.selectionStart)).length; t.value = clean; t.setSelectionRange(pos, pos); }
+    }
     if (S.addStaff && (id === 'as-name' || id === 'as-pin')) S.addStaff[id === 'as-name' ? 'name' : 'pin'] = e.target.value;
     if (id === 'cm-body') S.cmDraft = e.target.value;
     if (/^cnt-/.test(id) && S.daily?.data) { S.daily.data.doc.counts[id.slice(4)] = e.target.value; saveNoteSoon(); }
