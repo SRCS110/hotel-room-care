@@ -101,6 +101,10 @@ Maintenance and Housekeeping work tickets with two actions: **comment** and **Ma
 - **Emailed reports:** Stayntouch emails Business on the Books to `pace@reports.staysantarosa.com`. Resend receives it and calls `/api/inbound/resend`, which checks the signature, sender, hotel and totals before saving. Set `RESEND_API_KEY` and `RESEND_WEBHOOK_SECRET` in Vercel and run `supabase/migrations/010_pace_imports.sql`. Nights a report leaves out keep their last known numbers.
 - Unlike the other tables, every `pace_` table has row level security **on**. Leave it on.
 
+## Linen
+- Managers only. Built from the Standard Linen Inventory Week Master. Tables: `supabase/migrations/012_linen.sql`.
+- Each week stores the pars it was ordered with, so changing Item settings doesn't rewrite past weeks.
+
 ## Room status
 - Stayntouch emails its Room Status CSV every hour to `rooms@reports.staysantarosa.com`. The **Rooms** page shows the latest one together with open tickets.
 - That report lists guests. `lib/roomStatus.js` reads the file in memory and keeps only fixed status words. Guest and housekeeper names are never saved, logged or shown. Keep it that way.

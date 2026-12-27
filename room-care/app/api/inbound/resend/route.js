@@ -42,12 +42,15 @@ async function openMail(id) {
   if (!f.ok) throw new Error(`Attachment answered ${f.status}`);
   return { mail, text: await f.text() };
 }
+// Room counts for the Linen page. A problem here never blocks the report itself.
+const nights = (property, rows) => q(db().rpc('occupancy_save', { p_property: property, p_rows: rows })).catch(e => console.error('occupancy_nights', e.message));
 async function importPace(text) {
   const rep = readBob(text);
   try {
     const doc = mergeBob(rep, (await q(db().rpc('pace_read'))).snapshots);
     await q(db().rpc('pace_save', { p_path: `snapshots/${doc.hotel}_${doc.date}`, p_doc: doc }));
   } catch (e) { throw Object.assign(e, { rep }); }
+  await nights(rep.hotel, rep.nights);
   return rep;
 }
 async function importRooms(text, at) {
@@ -55,6 +58,7 @@ async function importRooms(text, at) {
   for (const r of list) (hotels[r.property_id] ||= []).push(r.number);
   const rep = readRoomStatus(text, hotels);
   await q(db().rpc('room_status_save', { p_property: rep.property, p_at: at, p_rows: rep.rows }));
+  await nights(rep.property, [{ night: new Date(at).toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' }), departures: rep.departures }]);
 }
 const log = row => q(db().from('pace_imports').upsert(row, { onConflict: 'email_id' })).catch(e => console.error('pace_imports', e.message));
 

@@ -9,7 +9,7 @@ const num = s => { const v = parseFloat(String(s || '').replace(/[$,\s]/g, ''));
 
 export const isBob = text => csv(text).slice(0, 8).some(r => /^date$/i.test(r[0] || '') && /^rms$/i.test(r[1] || ''));
 
-// Returns { hotel, date, covered: [2027 nights in the file], days }. Throws an error with .held when the file shouldn't be saved.
+// Returns { hotel, date, covered: [2027 nights in the file], days, nights: [every night's rooms booked and left to sell] }. Throws an error with .held when the file shouldn't be saved.
 export function readBob(text) {
   const R = csv(text), head = R.findIndex(r => /^date$/i.test(r[0] || '') && /^rms$/i.test(r[1] || ''));
   if (head < 0) throw bad('The file isn’t a Business on the Books CSV.');
@@ -19,12 +19,13 @@ export function readBob(text) {
   const date = info && iso(info[2]);
   if (!date) throw bad('The report has no generated date. Turn on the CSV header in Stayntouch.');
 
-  const days = {}, covered = []; let rooms = 0, rn = 0, rev = 0, tot = null;
+  const days = {}, covered = [], nights = []; let rooms = 0, rn = 0, rev = 0, tot = null;
   for (const r of R.slice(head + 1)) {
     if (/^totals/i.test(r[0] || '')) tot = [num(r[1]), num(r[5])];
     const k = iso(r[0]); if (!k) continue;
     const a = num(r[1]), v = num(r[5]), p = num(r[7]), b = num(r[8]), gv = num(r[9]);
     rooms = Math.max(rooms, a + num(r[3]) + num(r[4])); rn += a; rev += v;
+    nights.push({ night: k, booked: Math.max(0, a - b), available: Math.max(0, num(r[3])) });
     if (!k.startsWith(`${YEAR}-`)) continue; // the file starts today, so it can include nights in other years
     covered.push(k);
     if (a || v) days[k] = [a, v, b, b ? Math.round(gv * b / (p + b) * 100) / 100 : 0];
@@ -35,7 +36,7 @@ export function readBob(text) {
   if (!tot) throw bad('The report has no totals row, so it may be cut off.');
   if (Math.abs(tot[0] - rn) > 0.5 || Math.abs(tot[1] - rev) > 1) throw bad('The daily rows don’t add up to the printed totals.');
   if (!covered.length) throw bad(`The report has no ${YEAR} nights.`);
-  return { hotel, date, days, covered };
+  return { hotel, date, days, covered, nights };
 }
 
 // The file only covers some nights. Every other night keeps its last known numbers.

@@ -15,17 +15,20 @@ export async function GET(req) {
   try {
     const week = new URL(req.url).searchParams.get('week');
     if (!isDate(week)) return fail('Pick a week.');
-    const [items, rows, recent, rooms] = await Promise.all([
+    const from = new Date(`${week}T12:00:00Z`), shift = n => new Date(from.getTime() + n * 864e5).toISOString().slice(0, 10);
+    const [items, rows, recent, rooms, occ] = await Promise.all([
       q(db().from('linen_items').select('id,name,par,unit_price,bundle_size,sort,active').eq('property_id', s.property).order('sort')),
       q(db().from('linen_weeks').select('*').eq('property_id', s.property).eq('week_start', week).limit(1)),
-      q(db().from('linen_weeks').select('week_start').eq('property_id', s.property).order('week_start', { ascending: false }).limit(12)),
-      q(db().from('rooms').select('id').eq('property_id', s.property).eq('kind', 'room'))
+      q(db().from('linen_weeks').select('week_start').eq('property_id', s.property).order('week_start', { ascending: false }).limit(60)),
+      q(db().from('rooms').select('id').eq('property_id', s.property).eq('kind', 'room')),
+      q(db().from('occupancy_nights').select('night,booked,available,departures').eq('property_id', s.property).gte('night', shift(-3)).lte('night', shift(6))).catch(() => [])
     ]);
     const w = rows[0];
     return json({
       week, roomCount: rooms.length,
       items: items.map(i => ({ id: i.id, name: i.name, par: Number(i.par), price: Number(i.unit_price), bundle: i.bundle_size, active: i.active })),
-      sheet: w ? { days: w.days, preDays: w.pre_days, onHand: w.on_hand, orderQty: w.order_qty, notes: w.notes || '', updatedAt: new Date(w.updated_at).getTime() } : null,
+      sheet: w ? { days: w.days, preDays: w.pre_days, onHand: w.on_hand, orderQty: w.order_qty, notes: w.notes || '', pars: w.pars || {}, updatedAt: new Date(w.updated_at).getTime() } : null,
+      occ: Object.fromEntries(occ.map(o => [o.night, { booked: o.booked, available: o.available, departures: o.departures }])),
       recent: recent.map(r => r.week_start)
     });
   } catch (e) { console.error(e); return fail(`Could not load linen. ${setupHint(e)}`, 500); }
@@ -44,7 +47,7 @@ export async function PUT(req) {
       property_id: s.property, week_start: b.week,
       days: Array.from({ length: 7 }, (_, i) => day((b.days || [])[i])),
       pre_days: (Array.isArray(b.preDays) ? b.preDays : []).slice(0, 3).map(d => ({ departures: num(d?.departures, 999) })),
-      on_hand: map(b.onHand), order_qty: map(b.orderQty), notes: clean(b.notes, 2000) || null,
+      on_hand: map(b.onHand), order_qty: map(b.orderQty), pars: map(b.pars), notes: clean(b.notes, 2000) || null,
       updated_by: s.me.id, updated_at: new Date().toISOString()
     }, { onConflict: 'property_id,week_start' }));
     return json({ ok: true });

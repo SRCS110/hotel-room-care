@@ -453,18 +453,23 @@ export function start(app, mode) {
       S.linen.data = d;
       S.linen.edit = {
         days: Array.from({ length: 7 }, (_, i) => ({ rooms_to_sell: '', departures: '', pickup: '', ...((sh.days || [])[i] || {}) })),
-        preDays: Array.from({ length: 2 }, (_, i) => ({ departures: '', ...((sh.preDays || [])[i] || {}) })),
-        onHand: { ...(sh.onHand || {}) }, orderQty: { ...(sh.orderQty || {}) }, notes: sh.notes || ''
+        preDays: Array.from({ length: 3 }, (_, i) => ({ departures: '', ...((sh.preDays || [])[i] || {}) })),
+        onHand: { ...(sh.onHand || {}) }, orderQty: { ...(sh.orderQty || {}) }, notes: sh.notes || '',
+        // Finished weeks keep the pars they were ordered with; this week and later follow Item settings.
+        pars: { ...Object.fromEntries(d.items.map(i => [i.id, i.par])), ...(addDays(week, 6) < ymd(Date.now()) ? sh.pars || {} : {}) }
       };
       render();
     } catch (e) { if (S.linen?.week === week) { S.linen.err = e.message; render(); } }
   }
   const nv = v => (v === '' || v === null || v === undefined ? 0 : Number(v) || 0);
   const r0 = n => Math.round(n), r1 = n => Math.round(n * 10) / 10;
+  // What was typed, or Stayntouch's number when the box is empty.
+  const linAuto = (date, k) => S.linen.data.occ?.[date]?.[k] ?? '';
+  const linDep = (d, date) => (d.departures === '' || d.departures == null ? nv(linAuto(date, 'departures')) : nv(d.departures));
   function linenCalc() {
-    const L = S.linen, E = L.edit, items = L.data.items.filter(i => i.active);
-    const tot = E.days.map(d => nv(d.departures) + nv(d.pickup));
-    const pre = E.preDays.reduce((a, d) => a + nv(d.departures), 0);
+    const L = S.linen, E = L.edit, w = L.week, items = L.data.items.filter(i => i.active).map(i => ({ ...i, par: E.pars[i.id] ?? i.par }));
+    const tot = E.days.map((d, i) => linDep(d, addDays(w, i)) + nv(d.pickup));
+    const pre = E.preDays.reduce((a, d, i) => a + linDep(d, addDays(w, i - 3)), 0);
     const rows = items.map(it => {
       const daily = tot.map(t => t * it.par), week = daily.reduce((a, b) => a + b, 0);
       const preNeed = pre * it.par, onHand = E.onHand[it.id], left = nv(onHand) - preNeed, est = week - left;
@@ -484,18 +489,21 @@ export function start(app, mode) {
     if (L.err) return head + `<p class="err">${esc(L.err)}</p>`;
     if (!L.data) return head + '<div class="loading" style="min-height:30vh"><span><span class="spin"></span>Loading</span></div>';
     const E = L.edit, C = linenCalc(), rc = L.data.roomCount || 1;
-    const inp = (id, v, cls = '') => `<input id="${id}" class="cell ${cls}" type="number" inputmode="decimal" min="0" step="any" value="${v ?? ''}">`;
+    const inp = (id, v, auto = '') => `<input id="${id}" class="cell${auto !== '' ? ' auto' : ''}" type="number" inputmode="decimal" min="0" step="any" value="${v ?? ''}" placeholder="${auto}">`;
+    const hasOcc = Object.keys(L.data.occ || {}).length > 0;
     const dayHead = `<th></th>${days.map(d => `<th data-user>${esc(dShort(d))}</th>`).join('')}<th>Total</th>`;
-    const preDates = [addDays(w, -2), addDays(w, -1)];
+    const preDates = [addDays(w, -3), addDays(w, -2), addDays(w, -1)];
     return head + `
     <div class="row-between"><span class="muted" style="font-size:13px">${L.saveState || (L.data.sheet ? 'Saved' : 'New week. Changes save automatically.')}</span>
       <div class="actions">${L.data.recent.length ? `<select id="lin-recent" aria-label="Saved weeks"><option value="">Saved weeks</option>${L.data.recent.map(r => `<option value="${r}" ${r === w ? 'selected' : ''}>${esc(dShort(r))}</option>`).join('')}</select>` : ''}
       <button class="btn small" data-act="linenSettings">${S.linenSettings ? 'Hide item settings' : 'Item settings'}</button></div></div>
     ${S.linenSettings ? linenSettings() : ''}
     <section class="panel"><div class="panel-h"><h3>Rooms</h3><span class="muted" style="font-size:13px">Rooms serviced = departures + pickup</span></div>
+      ${hasOcc ? '<p class="muted lin-note">Shaded boxes are filled in from Stayntouch. Type a number to replace one.</p>' : ''}
       <div class="tbl-wrap"><table class="lin"><thead><tr>${dayHead}</tr></thead><tbody>
-        <tr><td>Rooms to sell</td>${E.days.map((d, i) => `<td>${inp(`ld-${i}-rooms_to_sell`, d.rooms_to_sell)}</td>`).join('')}<td></td></tr>
-        <tr><td>Departures</td>${E.days.map((d, i) => `<td>${inp(`ld-${i}-departures`, d.departures)}</td>`).join('')}<td class="num">${E.days.reduce((a, d) => a + nv(d.departures), 0)}</td></tr>
+        ${hasOcc ? `<tr class="muted"><td>Rooms booked</td>${days.map(d => `<td class="num">${linAuto(d, 'booked')}</td>`).join('')}<td class="num">${days.reduce((a, d) => a + nv(linAuto(d, 'booked')), 0)}</td></tr>` : ''}
+        <tr><td>Rooms to sell</td>${E.days.map((d, i) => `<td>${inp(`ld-${i}-rooms_to_sell`, d.rooms_to_sell, linAuto(days[i], 'available'))}</td>`).join('')}<td></td></tr>
+        <tr><td>Departures</td>${E.days.map((d, i) => `<td>${inp(`ld-${i}-departures`, d.departures, linAuto(days[i], 'departures'))}</td>`).join('')}<td class="num">${E.days.reduce((a, d, i) => a + linDep(d, days[i]), 0)}</td></tr>
         <tr><td>Pickup</td>${E.days.map((d, i) => `<td>${inp(`ld-${i}-pickup`, d.pickup)}</td>`).join('')}<td class="num">${E.days.reduce((a, d) => a + nv(d.pickup), 0)}</td></tr>
         <tr class="sum"><td>Rooms serviced</td>${C.tot.map(t => `<td class="num">${t}</td>`).join('')}<td class="num">${C.tot.reduce((a, b) => a + b, 0)}</td></tr>
         <tr class="muted"><td>% of ${rc} rooms</td>${C.tot.map(t => `<td class="num">${Math.round(t / rc * 100)}%</td>`).join('')}<td></td></tr>
@@ -505,7 +513,7 @@ export function start(app, mode) {
         ${C.rows.map(r => `<tr><td>${esc(r.it.name)}</td><td class="num muted">${r.it.par}</td>${r.daily.map(v => `<td class="num">${r0(v)}</td>`).join('')}<td class="num"><b>${r0(r.week)}</b></td></tr>`).join('')}
       </tbody></table></div></section>
     <section class="panel"><div class="panel-h"><h3>On hand and order estimate</h3><span class="muted" style="font-size:13px">Count on hand, then subtract what the departures before the week will use</span></div>
-      <div class="pre-days">${preDates.map((d, i) => `<label class="f">Departures ${esc(dShort(d))}${inp(`lp-${i}`, E.preDays[i].departures)}</label>`).join('')}<div class="kv">Before the week<span class="num">${C.pre} rooms</span></div></div>
+      <div class="pre-days">${preDates.map((d, i) => `<label class="f">Departures ${esc(dShort(d))}${inp(`lp-${i}`, E.preDays[i].departures, linAuto(d, 'departures'))}</label>`).join('')}<div class="kv">Before the week<span class="num">${C.pre} rooms</span></div></div>
       <div class="tbl-wrap"><table class="lin"><thead><tr><th>Item</th><th>On hand</th><th>Used before week</th><th>Left over</th><th>Week need</th><th>Order estimate</th></tr></thead><tbody>
         ${C.rows.map(r => `<tr><td>${esc(r.it.name)}</td><td>${inp(`lo-${r.it.id}`, r.onHand)}${r.it.bundle && nv(r.onHand) ? `<small class="muted bund">${r1(nv(r.onHand) / r.it.bundle)} bundle${r1(nv(r.onHand) / r.it.bundle) === 1 ? '' : 's'}</small>` : ''}</td>
           <td class="num">${r0(r.preNeed)}</td><td class="num ${r.left < 0 ? 'neg' : ''}">${r0(r.left)}</td><td class="num">${r0(r.week)}</td><td class="num"><b>${r.est > 0 ? Math.ceil(r.est) : 0}</b>${r.est <= 0 ? ' <small class="muted">enough</small>' : ''}</td></tr>`).join('')}

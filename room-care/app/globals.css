@@ -397,6 +397,8 @@ table.lin td,table.lin th{padding:8px 10px;white-space:nowrap}
 table.lin tr.sum td{background:var(--band);font-weight:500}
 table.lin td.neg{color:var(--bad)}
 input.cell{width:76px;min-height:36px;padding:6px 8px;font-size:15px!important;text-align:right}
+input.cell.auto:placeholder-shown{background:var(--band)} input.cell::placeholder{color:var(--ink);opacity:1}
+.lin-note{font-size:13px;margin:0;padding:10px 16px 0}
 input.cell.wide{width:150px;text-align:left}
 .bund{display:block;font-size:11px}
 .pre-days{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;padding:14px 16px;border-bottom:1px solid var(--line)}
