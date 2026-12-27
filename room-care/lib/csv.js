@@ -14,3 +14,14 @@ export function csv(t) {
 }
 export const iso = s => { const m = /(\d{1,2})[-/](\d{1,2})[-/](\d{4})/.exec(s || ''); return m ? `${m[3]}-${m[1].padStart(2, '0')}-${m[2].padStart(2, '0')}` : null; };
 export const held = m => Object.assign(new Error(m), { held: true });
+
+// A file's layout for the server log, so a new report can be set up. Any word that isn't plain report vocabulary becomes *, so names can't show.
+const WORDS = new Set(('DATE DATES DAY DAYS WEEK MONTH YEAR TODAY TOTAL TOTALS HOTEL CODE NAME REPORT GENERATED TIME FROM TO FORECAST FORECASTED ACTUAL HISTORY ROOM ROOMS RMS TYPE NIGHTS '
+  + 'ARRIVAL ARRIVALS ARR DEPARTURE DEPARTURES DEP STAYOVER STAYOVERS STAY OVER OVERS IN OUT HOUSE INHOUSE CHECK CHECKED DUE EXPECTED OCCUPIED OCCUPANCY OCC VACANT AVAILABLE AVL SOLD SELL TO LEFT BOOKED '
+  + 'OF ORDER SERVICE OOO OOS GROUP GROUPS BLOCK BLOCKS ALLOTMENT INDIVIDUAL TRANSIENT PICKED UP NOT RESERVATION RESERVATIONS NO SHOW SHOWS CANCELLED WALK INS ADULTS CHILDREN GUEST GUESTS COUNT PERSONS '
+  + 'ADR REVENUE REV RVN REVPAR AVERAGE AVG RATE NET GROSS FOOD BEVERAGE OTHER PERCENT DEFINITE TENTATIVE DEDUCT NON COMP COMPLIMENTARY USE HOUSEKEEPING ART E AND THE PER BY ON BOOKS BUSINESS STATUS '
+  + 'SUN MON TUE WED THU FRI SAT SUNDAY MONDAY TUESDAY WEDNESDAY THURSDAY FRIDAY SATURDAY JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC').split(' '));
+export const outline = text => {
+  const R = csv(text).filter(r => r.some(c => c.trim()));
+  return `${R.length} rows\n` + R.slice(0, 24).map(r => r.slice(0, 40).map(c => c.trim().slice(0, 60).replace(/\p{L}+/gu, w => (WORDS.has(w.toUpperCase()) ? w : '*'))).join('|').slice(0, 400)).join('\n');
+};

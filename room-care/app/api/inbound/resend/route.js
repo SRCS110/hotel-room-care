@@ -3,7 +3,7 @@ import { db, q } from '@/lib/db';
 import { json, fail } from '@/lib/session';
 import { isBob, readBob, mergeBob } from '@/lib/pace/bob';
 import { isRoomStatus, readRoomStatus } from '@/lib/roomStatus';
-import { held } from '@/lib/csv';
+import { held, outline } from '@/lib/csv';
 
 export const dynamic = 'force-dynamic';
 export const fetchCache = 'force-no-store';
@@ -80,7 +80,7 @@ export async function POST(req) {
   try {
     const { mail, text } = await openMail(id);
     if (!isBob(text)) {
-      if (!isRoomStatus(text)) throw held('The file isn’t a report this app reads.');
+      if (!isRoomStatus(text)) { console.warn('unknown report', outline(text)); throw held('The file isn’t a report this app reads.'); }
       await importRooms(text, new Date(mail.created_at || Date.now()).toISOString());
       return json({ ok: true });
     }
