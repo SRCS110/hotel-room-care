@@ -238,7 +238,7 @@ export function start(app, mode) {
     const F = T[S.filter] ? S.filter : 'all', n = k => rooms.filter(r => T[k](info[r])).length;
     const keys = H ? ['stayover', 'vacant', 'ooo', 'tk'] : ['ooo', 'tk'], label = { ...HOUSE, tk: 'Open tickets' };
     const floors = [...new Set(rooms.map(r => r.slice(0, -2)))].sort((a, b) => b - a);
-    const d = H && new Date(H.at), late = H && Date.now() - H.at > 45 * 6e4;
+    const d = H && new Date(H.at), late = H && Date.now() - H.at > 75 * 6e4;
     const time = H && (d.toDateString() === new Date().toDateString() ? d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : fmt(H.at));
     const tkLabel = seesAll() ? 'Rooms with open tickets' : `Rooms with open ${DEPTS[role()].toLowerCase()} tickets`;
     return `<div class="house-banner${late ? ' late' : ''}" role="status">${H ? `<span>This page was last updated at ${esc(time)}</span>${late ? '<span>The latest update is late. Check Stayntouch.</span>' : ''}` : '<span>Room status hasn’t arrived from Stayntouch yet.</span>'}</div>
