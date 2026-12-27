@@ -1,4 +1,5 @@
-// Reads a scheduled Stayntouch Forecast CSV: arrivals, departures and occupied rooms for the next 7 nights, starting tomorrow.
+// Reads a Stayntouch Forecast CSV: arrivals, departures and occupied rooms per night.
+// The nightly one covers the next 7 nights, starting tomorrow. One run for past dates fills in what really happened.
 import { csv, iso, held } from './csv';
 
 const norm = s => String(s || '').toUpperCase().replace(/\s+/g, ' ').trim();
@@ -7,7 +8,7 @@ const DAY = 864e5;
 
 export const isForecast = text => head(csv(text).slice(0, 8)) >= 0;
 
-// hotels: { hotele: 39, arthouse: 36 } rooms each. today: 'YYYY-MM-DD' when the email was sent.
+// hotels: { hotele: 39, arthouse: 36 } rooms each. today: 'YYYY-MM-DD' when the file was sent.
 // The file never names its hotel, so the room count behind the occupancy percentages decides it, checked against the file name.
 export function readForecast(text, hotels, today, filename = '') {
   const R = csv(text), h = head(R);
@@ -24,7 +25,7 @@ export function readForecast(text, hotels, today, filename = '') {
   if (!rows.length || !tot || tot[0] !== sum('arrivals') || tot[1] !== sum('departures')) throw held('The forecast’s days don’t add up to its totals.');
   if (rows.some((r, i) => i && days(r.night) - days(rows[i - 1].night) !== 1)) throw held('The forecast skips a day.');
   const lead = days(rows[0].night) - days(today);
-  if (lead < 0 || lead > 2) throw held(`The forecast starts ${rows[0].night}, which doesn’t fit an email sent ${today}.`);
+  if (lead < -400 || lead > 2) throw held(`The forecast starts ${rows[0].night}, which doesn’t fit a file sent ${today}.`);
   const busy = rows.filter(r => r.in_house > 0), fits = Object.keys(hotels).filter(p => busy.length && busy.every(r => Math.abs(r.in_house / hotels[p] * 100 - r.pct) < 0.02));
   if (fits.length !== 1) throw held('The forecast’s occupancy doesn’t match either hotel’s room count.');
   const named = /^\W*HOTEL ?_?E(?![A-Z])/i.test(filename) ? 'hotele' : /^\W*ART/i.test(filename) ? 'arthouse' : fits[0];

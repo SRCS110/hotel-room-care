@@ -2,7 +2,8 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { db, q } from '@/lib/db';
 import { json, fail } from '@/lib/session';
 import { isBob, readBob, mergeBob } from '@/lib/pace/bob';
-import { isForecast, readForecast } from '@/lib/forecast';
+import { isForecast } from '@/lib/forecast';
+import { importForecast, localDay, roomLists } from '@/lib/importForecast';
 import { isRoomStatus, readRoomStatus } from '@/lib/roomStatus';
 import { held, outline } from '@/lib/csv';
 
@@ -54,18 +55,6 @@ async function importPace(text) {
   } catch (e) { throw Object.assign(e, { rep }); }
   console.log('report loaded: business on the books', rep.hotel, rep.date);
   return rep;
-}
-const localDay = at => new Date(at).toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
-async function roomLists() {
-  const hotels = {};
-  for (const r of await q(db().from('rooms').select('property_id,number').eq('kind', 'room'))) (hotels[r.property_id] ||= []).push(r.number);
-  return hotels;
-}
-async function importForecast(text, at, filename) {
-  const sizes = Object.fromEntries(Object.entries(await roomLists()).map(([p, l]) => [p, l.length]));
-  const rep = readForecast(text, sizes, localDay(at), filename);
-  await q(db().rpc('forecast_save', { p_property: rep.property, p_at: at, p_rows: rep.rows }));
-  console.log('report loaded: forecast', rep.property, rep.rows[0].night, 'to', rep.rows[rep.rows.length - 1].night);
 }
 async function importRooms(text, at) {
   const hotels = await roomLists(), night = localDay(at), rep = readRoomStatus(text, hotels, night);

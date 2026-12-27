@@ -30,7 +30,7 @@ export async function GET(req) {
     const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' }), all = rooms.length, nights = {};
     for (const d of sold) if (d.stay_date < today) nights[d.stay_date] = { booked: d.rooms, available: Math.max(0, all - d.rooms), arrivals: null, departures: null };
     for (const [k, { forecast: f, books: b }] of Object.entries(occ)) {
-      if (f) nights[k] = { booked: f.occupied, available: Math.max(0, all - f.occupied), arrivals: f.arrivals, departures: f.departures };
+      if (f) nights[k] = { booked: f.occupied, available: Math.max(0, all - f.occupied), arrivals: f.arrivals, departures: f.departures, forecast: true };
       else if (k < today && b.booked !== null) nights[k] = { ...b, arrivals: null, departures: null };
     }
     return json({

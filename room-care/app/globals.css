@@ -412,3 +412,7 @@ input.cell.wide{width:150px;text-align:left}
 input[type=number]:not(.cell),input[type=date]{background:var(--surface);border:1px solid var(--line);border-radius:0;padding:11px 12px;min-height:46px;width:100%}
 .date-nav input[type=date]{width:auto}
 .pin-input.masked[type=text]{-webkit-text-security:disc}
+.file-btn{position:relative;overflow:hidden;cursor:pointer}
+.file-btn input{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:0}
+.file-btn:focus-within{outline:2px solid var(--ink);outline-offset:2px}
+.pre-days .kv{min-width:120px}

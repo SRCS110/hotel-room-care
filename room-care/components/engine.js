@@ -463,12 +463,14 @@ export function start(app, mode) {
   }
   const nv = v => (v === '' || v === null || v === undefined ? 0 : Number(v) || 0);
   const r0 = n => Math.round(n), r1 = n => Math.round(n * 10) / 10;
-  // What was typed, or Stayntouch's number when the box is empty.
+  // Room numbers aren't typed any more. The forecast wins; without one, a number saved in an older week, then the rooms sold that night.
   const linAuto = (date, k) => S.linen.data.occ?.[date]?.[k] ?? '';
-  const linDep = (d, date) => (d.departures === '' || d.departures == null ? nv(linAuto(date, 'departures')) : nv(d.departures));
+  const linRoom = (date, k, saved) => (linAuto(date, 'forecast') || saved === '' || saved == null ? linAuto(date, k) : saved);
+  const linDep = (d, date) => nv(linRoom(date, 'departures', d.departures));
+  const linPick = (d, date) => (linAuto(date, 'forecast') ? 0 : nv(d.pickup)); // a guess typed in older weeks
   function linenCalc() {
     const L = S.linen, E = L.edit, w = L.week, items = L.data.items.filter(i => i.active).map(i => ({ ...i, par: E.pars[i.id] ?? i.par }));
-    const tot = E.days.map((d, i) => linDep(d, addDays(w, i)) + nv(d.pickup));
+    const tot = E.days.map((d, i) => linDep(d, addDays(w, i)) + linPick(d, addDays(w, i)));
     const pre = E.preDays.reduce((a, d, i) => a + linDep(d, addDays(w, i - 3)), 0);
     const rows = items.map(it => {
       const daily = tot.map(t => t * it.par), week = daily.reduce((a, b) => a + b, 0);
@@ -489,23 +491,24 @@ export function start(app, mode) {
     if (L.err) return head + `<p class="err">${esc(L.err)}</p>`;
     if (!L.data) return head + '<div class="loading" style="min-height:30vh"><span><span class="spin"></span>Loading</span></div>';
     const E = L.edit, C = linenCalc(), rc = L.data.roomCount || 1;
-    const inp = (id, v, auto = '') => `<input id="${id}" class="cell${auto !== '' ? ' auto' : ''}" type="number" inputmode="decimal" min="0" step="any" value="${v ?? ''}" placeholder="${auto}">`;
+    const preDates = [addDays(w, -3), addDays(w, -2), addDays(w, -1)];
+    const inp = (id, v) => `<input id="${id}" class="cell" type="number" inputmode="decimal" min="0" step="any" value="${v ?? ''}">`;
+    const hasPick = E.days.some((d, i) => linPick(d, days[i]) > 0), gaps = [...preDates, ...days].filter((d, i) => d < ymd(Date.now()) && linRoom(d, 'departures', (i < 3 ? E.preDays[i] : E.days[i - 3]).departures) === '');
     const hasOcc = Object.keys(L.data.occ || {}).length > 0;
     const dayHead = `<th></th>${days.map(d => `<th data-user>${esc(dShort(d))}</th>`).join('')}<th>Total</th>`;
-    const preDates = [addDays(w, -3), addDays(w, -2), addDays(w, -1)];
     return head + `
     <div class="row-between"><span class="muted" style="font-size:13px">${L.saveState || (L.data.sheet ? 'Saved' : 'New week. Changes save automatically.')}</span>
       <div class="actions">${L.data.recent.length ? `<select id="lin-recent" aria-label="Saved weeks"><option value="">Saved weeks</option>${L.data.recent.map(r => `<option value="${r}" ${r === w ? 'selected' : ''}>${esc(dShort(r))}</option>`).join('')}</select>` : ''}
       <button class="btn small" data-act="linenSettings">${S.linenSettings ? 'Hide item settings' : 'Item settings'}</button></div></div>
     ${S.linenSettings ? linenSettings() : ''}
-    <section class="panel"><div class="panel-h"><h3>Rooms</h3><span class="muted" style="font-size:13px">Rooms serviced = departures + pickup</span></div>
-      ${hasOcc ? '<p class="muted lin-note">Shaded boxes are filled in from the Stayntouch forecast. Type a number to replace one.</p>' : ''}
+    <section class="panel"><div class="panel-h"><h3>Rooms</h3><label class="btn small file-btn">Upload forecast<input id="lin-forecast" type="file" accept=".csv,text/csv" multiple></label></div>
+      <p class="muted lin-note">Filled in from the Stayntouch forecast.${gaps.length ? ` <b>${gaps.length === 1 ? '1 day is' : `${gaps.length} days are`} missing departures.</b> Upload a forecast run for those dates.` : ''}</p>
       <div class="tbl-wrap"><table class="lin"><thead><tr>${dayHead}</tr></thead><tbody>
         ${hasOcc ? `<tr class="muted"><td>Rooms booked</td>${days.map(d => `<td class="num">${linAuto(d, 'booked')}</td>`).join('')}<td class="num">${days.reduce((a, d) => a + nv(linAuto(d, 'booked')), 0)}</td></tr>` : ''}
-        <tr><td>Rooms to sell</td>${E.days.map((d, i) => `<td>${inp(`ld-${i}-rooms_to_sell`, d.rooms_to_sell, linAuto(days[i], 'available'))}</td>`).join('')}<td></td></tr>
+        <tr><td>Rooms to sell</td>${E.days.map((d, i) => `<td class="num">${linRoom(days[i], 'available', d.rooms_to_sell)}</td>`).join('')}<td></td></tr>
         ${days.some(d => linAuto(d, 'arrivals') !== '') ? `<tr class="muted"><td>Arrivals</td>${days.map(d => `<td class="num">${linAuto(d, 'arrivals')}</td>`).join('')}<td class="num">${days.reduce((a, d) => a + nv(linAuto(d, 'arrivals')), 0)}</td></tr>` : ''}
-        <tr><td>Departures</td>${E.days.map((d, i) => `<td>${inp(`ld-${i}-departures`, d.departures, linAuto(days[i], 'departures'))}</td>`).join('')}<td class="num">${E.days.reduce((a, d, i) => a + linDep(d, days[i]), 0)}</td></tr>
-        <tr><td>Pickup</td>${E.days.map((d, i) => `<td>${inp(`ld-${i}-pickup`, d.pickup)}</td>`).join('')}<td class="num">${E.days.reduce((a, d) => a + nv(d.pickup), 0)}</td></tr>
+        <tr><td>Departures</td>${E.days.map((d, i) => `<td class="num">${linRoom(days[i], 'departures', d.departures)}</td>`).join('')}<td class="num">${E.days.reduce((a, d, i) => a + linDep(d, days[i]), 0)}</td></tr>
+        ${hasPick ? `<tr><td>Pickup</td>${E.days.map((d, i) => `<td class="num">${linPick(d, days[i]) || ''}</td>`).join('')}<td class="num">${E.days.reduce((a, d, i) => a + linPick(d, days[i]), 0)}</td></tr>` : ''}
         <tr class="sum"><td>Rooms serviced</td>${C.tot.map(t => `<td class="num">${t}</td>`).join('')}<td class="num">${C.tot.reduce((a, b) => a + b, 0)}</td></tr>
         <tr class="muted"><td>% of ${rc} rooms</td>${C.tot.map(t => `<td class="num">${Math.round(t / rc * 100)}%</td>`).join('')}<td></td></tr>
       </tbody></table></div></section>
@@ -514,7 +517,7 @@ export function start(app, mode) {
         ${C.rows.map(r => `<tr><td>${esc(r.it.name)}</td><td class="num muted">${r.it.par}</td>${r.daily.map(v => `<td class="num">${r0(v)}</td>`).join('')}<td class="num"><b>${r0(r.week)}</b></td></tr>`).join('')}
       </tbody></table></div></section>
     <section class="panel"><div class="panel-h"><h3>On hand and order estimate</h3><span class="muted" style="font-size:13px">Count on hand, then subtract what the departures before the week will use</span></div>
-      <div class="pre-days">${preDates.map((d, i) => `<label class="f">Departures ${esc(dShort(d))}${inp(`lp-${i}`, E.preDays[i].departures, linAuto(d, 'departures'))}</label>`).join('')}<div class="kv">Before the week<span class="num">${C.pre} rooms</span></div></div>
+      <div class="pre-days">${preDates.map((d, i) => `<div class="kv">Departures ${esc(dShort(d))}<span class="num">${linRoom(d, 'departures', E.preDays[i].departures) === '' ? '–' : linDep(E.preDays[i], d)}</span></div>`).join('')}<div class="kv">Before the week<span class="num">${C.pre} rooms</span></div></div>
       <div class="tbl-wrap"><table class="lin"><thead><tr><th>Item</th><th>On hand</th><th>Used before week</th><th>Left over</th><th>Week need</th><th>Order estimate</th></tr></thead><tbody>
         ${C.rows.map(r => `<tr><td>${esc(r.it.name)}</td><td>${inp(`lo-${r.it.id}`, r.onHand)}${r.it.bundle && nv(r.onHand) ? `<small class="muted bund">${r1(nv(r.onHand) / r.it.bundle)} bundle${r1(nv(r.onHand) / r.it.bundle) === 1 ? '' : 's'}</small>` : ''}</td>
           <td class="num">${r0(r.preNeed)}</td><td class="num ${r.left < 0 ? 'neg' : ''}">${r0(r.left)}</td><td class="num">${r0(r.week)}</td><td class="num"><b>${r.est > 0 ? Math.ceil(r.est) : 0}</b>${r.est <= 0 ? ' <small class="muted">enough</small>' : ''}</td></tr>`).join('')}
@@ -537,6 +540,18 @@ export function start(app, mode) {
         <td><input id="li-${k}-active" type="checkbox" ${it.active ? 'checked' : ''} aria-label="Active"></td></tr>`).join('')}
       </tbody></table></div>
       <div class="actions" style="padding:12px 16px"><button class="btn small" data-act="linenAddItem">Add item</button><button class="btn small primary" data-act="linenSaveItems">Save items</button></div></section>`;
+  }
+  async function uploadForecast(files) {
+    return run(async () => {
+      const said = [];
+      for (const f of files) {
+        try { said.push((await api('/api/linen/forecast', { method: 'POST', body: { name: f.name, text: await f.text() } })).message); }
+        catch (e) { said.push(`${f.name}: ${e.message}`); }
+      }
+      // Pull in the new room numbers only, so a count being typed isn't lost.
+      const L = S.linen; if (L?.data) { const d = await api(`/api/linen?week=${L.week}`); if (S.linen === L) L.data.occ = d.occ; }
+      S.toast = said.join('. ');
+    });
   }
   let linenTimer;
   function saveLinenSoon() {
@@ -705,6 +720,7 @@ export function start(app, mode) {
     else if (el.dataset.mk) { S.insp.mk[el.dataset.mk] = el.checked; }
     else if (el.id === 'cm-ooo') { S.cmOoo = el.checked; }
     else if (el.id === 'day-pick' && el.value) loadDaily(el.value);
+    else if (el.id === 'lin-forecast' && el.files.length) uploadForecast([...el.files]);
     else if (el.id === 'lin-recent' && el.value) { loadLinen(el.value); }
     else if (/^li-\d+-active$/.test(el.id) && S.linen?.items) { S.linen.items[+el.id.split('-')[1]].active = el.checked; }
     else if (el.id === 'cm-area' && S.drawer) { S.drawer.id = el.value; render(); }
@@ -719,9 +735,7 @@ export function start(app, mode) {
     if (e.target.classList?.contains('rte')) syncSection(e.target);
     if (S.linen?.edit) {
       const E = S.linen.edit, v = e.target.value; let hit = true, m;
-      if ((m = id.match(/^ld-(\d)-(\w+)$/))) E.days[+m[1]][m[2]] = v;
-      else if ((m = id.match(/^lp-(\d)$/))) E.preDays[+m[1]].departures = v;
-      else if ((m = id.match(/^lo-(\d+)$/))) E.onHand[m[1]] = v;
+      if ((m = id.match(/^lo-(\d+)$/))) E.onHand[m[1]] = v;
       else if ((m = id.match(/^lq-(\d+)$/))) E.orderQty[m[1]] = v;
       else if (id === 'lin-notes') E.notes = v;
       else hit = false;

@@ -108,10 +108,10 @@ Maintenance and Housekeeping work tickets with two actions: **comment** and **Ma
 - Each week stores the pars it was ordered with, so changing Item settings doesn't rewrite past weeks.
 
 ## Room status
-- Stayntouch emails its Room Status CSV about every 30 minutes (two hourly schedules, half an hour apart) to `rooms@reports.staysantarosa.com`. The **Rooms** page shows the latest one together with open tickets.
+- Stayntouch emails its Room Status CSV every hour to `rooms@reports.staysantarosa.com`. The **Rooms** page shows the latest one together with open tickets.
 - That report lists guests. `lib/roomStatus.js` reads the file in memory and keeps only fixed status words. Guest and housekeeper names are never saved, logged or shown. Keep it that way.
 - On days no forecast covers, it also fills in **Departures** and **In house** on the Daily log (`014_nightly_counts.sql`). A typed number wins.
-- **Forecast.** Stayntouch emails its 7-day Forecast CSV each night to the same address. It starts tomorrow and gives total arrivals, departures and occupied rooms, including reservations with no room yet. It fills the Daily log's three counts and everything Linen fills in; rooms to sell is all rooms minus occupied. `lib/nights.js` lists which report fills which number. The file doesn't name its hotel, so `lib/forecast.js` works it out from the room count behind the occupancy percentages.
+- **Forecast.** Stayntouch emails its 7-day Forecast CSV each night to the same address. It starts tomorrow and gives total arrivals, departures and occupied rooms, including reservations with no room yet. It fills the Daily log's three counts and everything Linen fills in; rooms to sell is all rooms minus occupied. A forecast run for past dates replaces those nights with what really happened; email it to the same address or use **Upload forecast** on the Linen page. `lib/nights.js` lists which report fills which number. The file doesn't name its hotel, so `lib/forecast.js` works it out from the room count behind the occupancy percentages.
 - Only the newest report per hotel is stored (`room_status`, from `supabase/migrations/011_room_status.sql`).
 
 ## English / Español
