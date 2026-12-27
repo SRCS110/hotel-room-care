@@ -223,44 +223,33 @@ export function start(app, mode) {
     <p class="muted" style="margin:0;font-size:14px">Turning off access keeps the person's name on past tickets and in the log. Resetting a PIN also clears a lockout.</p>`;
   }
 
-  // From Stayntouch's hourly Room Status report. No guest details ever reach the app.
+  // One page: Stayntouch's hourly room status plus our own tickets. No guest details ever reach the app.
   // Three labels only: anyone in the room is a stayover, even if they leave today.
   const HOUSE = { stayover: 'Stayover', vacant: 'Vacant', ooo: 'Out of order' };
-  const houseOf = h => (['stayover', 'dueout', 'occupied'].includes(h.front) ? 'stayover' : h.service ? 'ooo' : 'vacant');
-  const roomToggle = () => (st.house ? `<div class="toggle full hotel-toggle" role="group" aria-label="Room view">${[['tickets', 'Tickets'], ['house', 'In house']].map(([k, l]) => `<button type="button" data-act="roomView" data-v="${k}" aria-pressed="${(S.roomView || 'tickets') === k}">${l}</button>`).join('')}</div>` : '');
-  function vHouse() {
-    const H = st.house, all = st.rooms.filter(r => H.rooms[r]).map(r => [r, houseOf(H.rooms[r])]);
-    const F = HOUSE[S.hFilter] ? S.hFilter : 'all', n = k => all.filter(x => x[1] === k).length;
-    const d = new Date(H.at), time = d.toDateString() === new Date().toDateString() ? d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : fmt(H.at);
-    const late = Date.now() - H.at > 90 * 6e4, floors = [...new Set(all.map(([r]) => r.slice(0, -2)))].sort((a, b) => b - a);
-    return `${roomToggle()}<div class="house-banner${late ? ' late' : ''}" role="status"><span>This page was last updated at ${esc(time)}</span>${late ? '<span>The hourly update is late. Check Stayntouch.</span>' : ''}</div>
-    <div class="view-head"><div><h2>In house</h2></div>
-      <div class="chips scroll">${[['all', 'All'], ...Object.entries(HOUSE)].map(([k, l]) => `<button class="chip" data-act="hFilter" data-v="${k}" aria-pressed="${F === k}">${l}</button>`).join('')}</div></div>
-    <div class="summary three">${Object.entries(HOUSE).map(([k, l]) => `<div><b${k === 'ooo' ? ' style="color:var(--bad)"' : ''}>${n(k)}</b><span>${l}</span></div>`).join('')}</div>
-    <div class="floors">${floors.map(f => `<section class="floor"><div class="floor-label"><h3>Floor ${esc(f)}</h3></div>
-      <div class="grid house">${all.filter(([r]) => r.slice(0, -2) === f).map(([r, k]) => `<button class="room s-${{ stayover: 'tk', vacant: 'ok', ooo: 'ooo' }[k]}${k === 'stayover' ? ' in' : ''} ${F === 'all' || F === k ? '' : 'dim'}" data-act="room" data-v="${esc(r)}">
-        <span class="no">${esc(r)}</span><span class="st"></span><span class="meta">${HOUSE[k]}</span></button>`).join('')}</div></section>`).join('')}</div>`;
-  }
+  // Color is housekeeping: red dirty, yellow clean, green inspected. Out of order rooms are gray.
+  const HKC = { dirty: ['hk-dirty', 'Dirty'], pickup: ['hk-dirty', 'Dirty'], clean: ['hk-clean', 'Clean'], inspected: ['hk-insp', 'Inspected'] };
   function vRooms() {
-    if (S.roomView === 'house' && st.house) return vHouse();
-    const rooms = st.rooms, info = Object.fromEntries(rooms.map(r => [r, roomInfo(r)]));
-    const c = { tk: 0, ooo: 0 };
-    rooms.forEach(r => { const i = info[r]; if (i.open.length) c.tk++; if (i.ooo) c.ooo++; });
-    const match = i => !['tk', 'ooo'].includes(S.filter) || (S.filter === 'tk' && i.open.length) || (S.filter === 'ooo' && i.ooo);
-    const tileState = i => i.ooo ? 'ooo' : i.open.length ? 'tk' : 'ok';
-    const tkLabel = seesAll() ? 'Rooms with open tickets' : `Rooms with open ${DEPTS[role()].toLowerCase()} tickets`;
+    const H = st.house, rooms = st.rooms, info = {};
+    rooms.forEach(r => {
+      const h = H?.rooms[r], t = roomInfo(r), inside = h && ['stayover', 'dueout', 'occupied'].includes(h.front);
+      info[r] = { open: t.open.length, hk: h?.hk || '', k: t.ooo ? 'ooo' : inside ? 'stayover' : h?.service ? 'ooo' : h ? 'vacant' : '' };
+    });
+    const T = { ...Object.fromEntries(Object.keys(HOUSE).map(k => [k, i => i.k === k])), tk: i => i.open > 0 };
+    const F = T[S.filter] ? S.filter : 'all', n = k => rooms.filter(r => T[k](info[r])).length;
+    const keys = H ? ['stayover', 'vacant', 'ooo', 'tk'] : ['ooo', 'tk'], label = { ...HOUSE, tk: 'Open tickets' };
     const floors = [...new Set(rooms.map(r => r.slice(0, -2)))].sort((a, b) => b - a);
-    return `${roomToggle()}<div class="view-head"><div><span class="eyebrow">${rooms.length} rooms · tap a room to write a ticket</span><h2>Room status</h2></div>
+    const d = H && new Date(H.at), late = H && Date.now() - H.at > 90 * 6e4;
+    const time = H && (d.toDateString() === new Date().toDateString() ? d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : fmt(H.at));
+    const tkLabel = seesAll() ? 'Rooms with open tickets' : `Rooms with open ${DEPTS[role()].toLowerCase()} tickets`;
+    return `<div class="house-banner${late ? ' late' : ''}" role="status">${H ? `<span>This page was last updated at ${esc(time)}</span>${late ? '<span>The hourly update is late. Check Stayntouch.</span>' : ''}` : '<span>Room status hasn’t arrived from Stayntouch yet.</span>'}</div>
+    <div class="view-head"><div><span class="eyebrow">${rooms.length} rooms · tap a room to write a ticket</span><h2>Room status</h2></div>
       <button class="btn" data-act="areaTicket">Property ticket</button>
-      <div class="chips scroll">${[['all', 'All'], ['tk', 'Open tickets'], ['ooo', 'Out of order']].map(([k, l]) => `<button class="chip" data-act="filter" data-v="${k}" aria-pressed="${S.filter === k}">${l}</button>`).join('')}</div></div>
-    <div class="summary hide-s">
-      <div><b>${c.tk}</b><span>${tkLabel}</span></div>
-      <div><b style="color:var(--bad)">${c.ooo}</b><span>Out of order</span></div>
-    </div>
-    <div class="legend"><span><i style="background:var(--ok)"></i>No open tickets</span><span><i style="background:var(--info)"></i>Open ticket</span><span><i style="background:var(--bad)"></i>Out of order</span></div>
+      <div class="chips scroll">${[['all', 'All'], ...keys.map(k => [k, label[k]])].map(([k, l]) => `<button class="chip" data-act="filter" data-v="${k}" aria-pressed="${F === k}">${l}</button>`).join('')}</div></div>
+    <div class="summary">${keys.map(k => `<div><b>${n(k)}</b><span>${k === 'tk' ? tkLabel : label[k]}</span></div>`).join('')}</div>
+    <div class="hk-key">${H ? ['dirty', 'clean', 'inspected'].map(k => `<span><i class="${HKC[k][0]}"></i>${k === 'clean' && S.lang === 'es' ? 'Limpio' : HKC[k][1]}</span>`).join('') : ''}<span><i class="hk-ooo"></i>Out of order</span><span><b class="tk-badge">1</b>Open tickets</span></div>
     <div class="floors">${floors.map(f => { const fr = rooms.filter(r => r.slice(0, -2) === f); return `<section class="floor"><div class="floor-label"><h3>Floor ${esc(f)}</h3><span class="muted num" style="font-size:13px">${esc(fr[0])} to ${esc(fr[fr.length - 1])}</span></div>
-      <div class="grid">${fr.map(r => { const i = info[r]; return `<button class="room s-${tileState(i)} ${match(i) ? '' : 'dim'}" data-act="room" data-v="${esc(r)}" aria-label="Room ${esc(r)}">
-        <span class="no">${esc(r)}</span><span class="st"></span><span class="meta">${i.open.length ? `${i.open.length} open` : ''}</span></button>`; }).join('')}</div></section>`; }).join('')}
+      <div class="grid house">${fr.map(r => { const i = info[r], c = i.k === 'ooo' ? 'hk-ooo' : HKC[i.hk]?.[0] || ''; return `<button class="room ${c} ${F === 'all' || T[F](i) ? '' : 'dim'}" data-act="room" data-v="${esc(r)}"${i.k !== 'ooo' && HKC[i.hk] ? ` title="${HKC[i.hk][1]}"` : ''}>
+        ${i.open ? `<b class="tk-badge" title="Open tickets">${i.open}</b>` : ''}<span class="no">${esc(r)}</span><span class="st"></span><span class="meta">${HOUSE[i.k] || ''}</span></button>`; }).join('')}</div></section>`; }).join('')}
       ${(st.areas || []).length ? `<section class="floor"><div class="floor-label"><h3>Property areas</h3><span class="muted" style="font-size:13px">Lobby, elevator, parking and other spaces</span></div>
         <div class="area-grid">${st.areas.map(a => { const open = st.tickets.filter(t => t.room === a && t.status !== 'Done'); const ooo = st.oooRooms.includes(a); return `<button class="area-tile ${ooo ? 's-ooo' : open.length ? 's-tk' : ''}" data-act="room" data-v="${esc(a)}"><span>${esc(a)}</span><span class="meta">${open.length ? `${open.length} open` : 'No open tickets'}</span></button>`; }).join('')}</div></section>` : ''}</div>`;
   }
@@ -640,8 +629,6 @@ export function start(app, mode) {
     switch (a) {
       case 'tab': S.tab = v; S.drawer = null; window.scrollTo(0, 0); if (v === 'daily' && S.daily) { loadDaily(S.daily.date); return; } if (v === 'linen' && S.linen) { loadLinen(S.linen.week); return; } break;
       case 'filter': S.filter = v; break;
-      case 'roomView': S.roomView = v; break;
-      case 'hFilter': S.hFilter = v; break;
       case 'tFilter': S.tFilter = v; break;
       case 'room': openRoom(v); break;
       case 'ticket': if (!findTicket(v)) { S.toast = 'That ticket belongs to another department or has been archived.'; break; } S.drawer = { type: 'ticket', id: v }; break;
