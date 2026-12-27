@@ -108,7 +108,7 @@ Maintenance and Housekeeping work tickets with two actions: **comment** and **Ma
 - Each week stores the pars it was ordered with, so changing Item settings doesn't rewrite past weeks.
 
 ## Room status
-- Stayntouch emails its Room Status CSV every hour to `rooms@reports.staysantarosa.com`. The **Rooms** page shows the latest one together with open tickets.
+- Stayntouch emails its Room Status CSV every 30 minutes to `rooms@reports.staysantarosa.com`. The **Rooms** page shows the latest one together with open tickets.
 - That report lists guests. `lib/roomStatus.js` reads the file in memory and keeps only fixed status words. Guest and housekeeper names are never saved, logged or shown. Keep it that way.
 - Only the newest report per hotel is stored (`room_status`, from `supabase/migrations/011_room_status.sql`).
 

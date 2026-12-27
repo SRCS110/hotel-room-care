@@ -223,7 +223,7 @@ export function start(app, mode) {
     <p class="muted" style="margin:0;font-size:14px">Turning off access keeps the person's name on past tickets and in the log. Resetting a PIN also clears a lockout.</p>`;
   }
 
-  // One page: Stayntouch's hourly room status plus our own tickets. No guest details ever reach the app.
+  // One page: Stayntouch's half-hourly room status plus our own tickets. No guest details ever reach the app.
   // Three labels only: anyone in the room is a stayover, even if they leave today.
   const HOUSE = { stayover: 'Stayover', vacant: 'Vacant', ooo: 'Out of order' };
   // Color is housekeeping: red dirty, yellow clean, green inspected. Out of order rooms are gray.
@@ -238,10 +238,10 @@ export function start(app, mode) {
     const F = T[S.filter] ? S.filter : 'all', n = k => rooms.filter(r => T[k](info[r])).length;
     const keys = H ? ['stayover', 'vacant', 'ooo', 'tk'] : ['ooo', 'tk'], label = { ...HOUSE, tk: 'Open tickets' };
     const floors = [...new Set(rooms.map(r => r.slice(0, -2)))].sort((a, b) => b - a);
-    const d = H && new Date(H.at), late = H && Date.now() - H.at > 90 * 6e4;
+    const d = H && new Date(H.at), late = H && Date.now() - H.at > 45 * 6e4;
     const time = H && (d.toDateString() === new Date().toDateString() ? d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : fmt(H.at));
     const tkLabel = seesAll() ? 'Rooms with open tickets' : `Rooms with open ${DEPTS[role()].toLowerCase()} tickets`;
-    return `<div class="house-banner${late ? ' late' : ''}" role="status">${H ? `<span>This page was last updated at ${esc(time)}</span>${late ? '<span>The hourly update is late. Check Stayntouch.</span>' : ''}` : '<span>Room status hasn’t arrived from Stayntouch yet.</span>'}</div>
+    return `<div class="house-banner${late ? ' late' : ''}" role="status">${H ? `<span>This page was last updated at ${esc(time)}</span>${late ? '<span>The latest update is late. Check Stayntouch.</span>' : ''}` : '<span>Room status hasn’t arrived from Stayntouch yet.</span>'}</div>
     <div class="view-head"><div><span class="eyebrow">${rooms.length} rooms · tap a room to write a ticket</span><h2>Room status</h2></div>
       <button class="btn" data-act="areaTicket">Property ticket</button>
       <div class="chips scroll">${[['all', 'All'], ...keys.map(k => [k, label[k]])].map(([k, l]) => `<button class="chip" data-act="filter" data-v="${k}" aria-pressed="${F === k}">${l}</button>`).join('')}</div></div>
