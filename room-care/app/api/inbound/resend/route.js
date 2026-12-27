@@ -46,6 +46,7 @@ async function openMail(id) {
 const nights = (property, rows) => q(db().rpc('occupancy_save', { p_property: property, p_rows: rows })).catch(e => console.error('occupancy_nights', e.message));
 async function importPace(text) {
   const rep = readBob(text);
+  if (rep.past) { await nights(rep.hotel, rep.nights); return rep; }
   try {
     const doc = mergeBob(rep, (await q(db().rpc('pace_read'))).snapshots);
     await q(db().rpc('pace_save', { p_path: `snapshots/${doc.hotel}_${doc.date}`, p_doc: doc }));
@@ -84,7 +85,7 @@ export async function POST(req) {
       return json({ ok: true });
     }
     const rep = await importPace(text);
-    await log({ email_id: id, hotel_id: rep.hotel, report_date: rep.date, status: 'saved', note: '' });
+    if (!rep.past) await log({ email_id: id, hotel_id: rep.hotel, report_date: rep.date, status: 'saved', note: '' });
   } catch (e) {
     console.error('report import', id, e.message);
     if (!e.held) return fail('Try again.', 500); // Resend sends it again later

@@ -16,19 +16,23 @@ export async function GET(req) {
     const week = new URL(req.url).searchParams.get('week');
     if (!isDate(week)) return fail('Pick a week.');
     const from = new Date(`${week}T12:00:00Z`), shift = n => new Date(from.getTime() + n * 864e5).toISOString().slice(0, 10);
-    const [items, rows, recent, rooms, occ] = await Promise.all([
+    const [items, rows, recent, rooms, occ, sold] = await Promise.all([
       q(db().from('linen_items').select('id,name,par,unit_price,bundle_size,sort,active').eq('property_id', s.property).order('sort')),
       q(db().from('linen_weeks').select('*').eq('property_id', s.property).eq('week_start', week).limit(1)),
       q(db().from('linen_weeks').select('week_start').eq('property_id', s.property).order('week_start', { ascending: false }).limit(60)),
       q(db().from('rooms').select('id').eq('property_id', s.property).eq('kind', 'room')),
-      q(db().from('occupancy_nights').select('night,booked,available,departures').eq('property_id', s.property).gte('night', shift(-3)).lte('night', shift(6))).catch(() => [])
+      q(db().from('occupancy_nights').select('night,booked,available,departures').eq('property_id', s.property).gte('night', shift(-3)).lte('night', shift(6))).catch(() => []),
+      q(db().from('pace_daily_rooms').select('stay_date,rooms').eq('hotel_id', s.property).gte('stay_date', shift(-3)).lte('stay_date', shift(6))).catch(() => [])
     ]);
     const w = rows[0];
+    // Past nights: rooms left unsold = all rooms minus rooms sold (Pace's nightly history). A Stayntouch report for the night wins.
+    const nights = Object.fromEntries(sold.map(d => [d.stay_date, { booked: d.rooms, available: Math.max(0, rooms.length - d.rooms), departures: null }]));
+    for (const o of occ) { const h = nights[o.night]; nights[o.night] = { booked: o.booked ?? h?.booked ?? null, available: o.available ?? h?.available ?? null, departures: o.departures }; }
     return json({
       week, roomCount: rooms.length,
       items: items.map(i => ({ id: i.id, name: i.name, par: Number(i.par), price: Number(i.unit_price), bundle: i.bundle_size, active: i.active })),
       sheet: w ? { days: w.days, preDays: w.pre_days, onHand: w.on_hand, orderQty: w.order_qty, notes: w.notes || '', pars: w.pars || {}, updatedAt: new Date(w.updated_at).getTime() } : null,
-      occ: Object.fromEntries(occ.map(o => [o.night, { booked: o.booked, available: o.available, departures: o.departures }])),
+      occ: nights,
       recent: recent.map(r => r.week_start)
     });
   } catch (e) { console.error(e); return fail(`Could not load linen. ${setupHint(e)}`, 500); }

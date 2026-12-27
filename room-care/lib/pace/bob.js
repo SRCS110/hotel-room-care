@@ -35,8 +35,10 @@ export function readBob(text) {
   if (!HOTELS[hotel].name.test(info[1] || '')) throw bad(`The report is labelled “${String(info[1]).slice(0, 40)}” but has ${rooms} rooms.`);
   if (!tot) throw bad('The report has no totals row, so it may be cut off.');
   if (Math.abs(tot[0] - rn) > 0.5 || Math.abs(tot[1] - rev) > 1) throw bad('The daily rows don’t add up to the printed totals.');
-  if (!covered.length) throw bad(`The report has no ${YEAR} nights.`);
-  return { hotel, date, days, covered, nights };
+  // A report of past nights only can't move the pace numbers, but it does fill in the Linen page.
+  const past = nights.length > 0 && nights.every(n => n.night <= date);
+  if (!covered.length && !past) throw bad(`The report has no ${YEAR} nights.`);
+  return { hotel, date, days, covered, nights, past };
 }
 
 // The file only covers some nights. Every other night keeps its last known numbers.
