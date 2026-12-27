@@ -1,5 +1,6 @@
 import { db, q, setupHint } from '@/lib/db';
 import { json, fail, requireSession, sameOrigin } from '@/lib/session';
+import { applyActuals } from '@/lib/pace/actuals';
 
 export const dynamic = 'force-dynamic';
 export const fetchCache = 'force-no-store';
@@ -12,7 +13,13 @@ const hint = e => (/pace_/.test(String(e?.message)) && /could not find|does not 
 
 export async function GET() {
   const s = await requireSession(['manager']); if (s.error) return s.error;
-  try { return json(await q(db().rpc('pace_read'))); }
+  try {
+    const [doc, actuals] = await Promise.all([
+      q(db().rpc('pace_read')),
+      q(db().from('pace_actuals').select('hotel_id,stay_date,rooms,revenue').gte('stay_date', '2027-01-01').lte('stay_date', '2027-12-31').limit(1000)).catch(e => { console.error('pace_actuals', e.message); return []; })
+    ]);
+    return json(applyActuals(doc, actuals));
+  }
   catch (e) { console.error(e); return fail(`Could not load the pace tracker. ${hint(e)}`, 500); }
 }
 

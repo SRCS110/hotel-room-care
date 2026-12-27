@@ -13,13 +13,14 @@ export const isForecast = text => head(csv(text).slice(0, 8)) >= 0;
 export function readForecast(text, hotels, today, filename = '') {
   const R = csv(text), h = head(R);
   if (h < 0) throw held('The file isn’t a Forecast CSV.');
-  const at = k => R[h].findIndex(c => norm(c) === k), [ia, id, io, ip] = ['ARR', 'DEP', 'OCC', 'OCC %'].map(at);
+  const at = k => R[h].findIndex(c => norm(c) === k), [ia, id, io, ip, iv] = ['ARR', 'DEP', 'OCC', 'OCC %', 'REV'].map(at);
   const int = v => { const s = String(v ?? '').trim(); if (!/^\d{1,4}$/.test(s)) throw held('The forecast has a count that isn’t a whole number.'); return Number(s); };
+  const money = v => { const n = Number(String(v ?? '').replace(/[$,\s]/g, '')); return String(v ?? '').trim() && Number.isFinite(n) ? n : null; };
   const rows = []; let tot = null;
   for (const r of R.slice(h + 1)) {
     if (/^TOTALS?$/.test(norm(r[0]))) { tot = [int(r[ia]), int(r[id])]; break; }
     const night = iso(r[0]); if (!night) continue;
-    rows.push({ night, arrivals: int(r[ia]), departures: int(r[id]), in_house: int(r[io]), pct: parseFloat(r[ip]) });
+    rows.push({ night, arrivals: int(r[ia]), departures: int(r[id]), in_house: int(r[io]), pct: parseFloat(r[ip]), revenue: iv < 0 ? null : money(r[iv]) });
   }
   const sum = k => rows.reduce((a, r) => a + r[k], 0), days = n => Date.parse(`${n}T12:00:00Z`) / DAY;
   if (!rows.length || !tot || tot[0] !== sum('arrivals') || tot[1] !== sum('departures')) throw held('The forecast’s days don’t add up to its totals.');

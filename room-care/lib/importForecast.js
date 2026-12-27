@@ -24,7 +24,13 @@ export async function importForecast(text, at, filename) {
     rows = rows.filter(r => !final.has(r.night));
   }
   const kept = rep.rows.length - rows.length;
-  if (rows.length) await q(db().rpc('forecast_save', { p_property: rep.property, p_at: at, p_rows: rows }));
+  // Finished nights also give Pace their final rooms and revenue. Saved first, so a failure here is retried before the night is marked final.
+  const done = rows.filter(r => r.night < today && r.revenue !== null).map(r => ({ hotel_id: rep.property, stay_date: r.night, rooms: r.in_house, revenue: r.revenue, saved_at: at }));
+  if (done.length) await q(db().from('pace_actuals').upsert(done, { onConflict: 'hotel_id,stay_date' })).catch(e => {
+    if (!/pace_actuals/.test(e.message) || !/could not find|does not exist|schema cache/i.test(e.message)) throw e;
+    console.error('pace_actuals is missing: run 015_pace_actuals.sql');
+  });
+  if (rows.length) await q(db().rpc('forecast_save', { p_property: rep.property, p_at: at, p_rows: rows.map(({ revenue, ...r }) => r) }));
   console.log('report loaded: forecast', rep.property, from, 'to', to, kept ? `(${kept} final nights left alone)` : '');
   return { property: rep.property, from, to, kept };
 }
