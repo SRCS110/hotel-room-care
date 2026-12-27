@@ -57,9 +57,9 @@ async function importPace(text) {
 async function importRooms(text, at) {
   const list = await q(db().from('rooms').select('property_id,number').eq('kind', 'room')), hotels = {};
   for (const r of list) (hotels[r.property_id] ||= []).push(r.number);
-  const rep = readRoomStatus(text, hotels);
-  await q(db().rpc('room_status_save', { p_property: rep.property, p_at: at, p_rows: rep.rows }));
-  await nights(rep.property, [{ night: new Date(at).toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' }), departures: rep.departures }]);
+  const night = new Date(at).toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' }), rep = readRoomStatus(text, hotels, night);
+  const newest = await q(db().rpc('room_status_save', { p_property: rep.property, p_at: at, p_rows: rep.rows }));
+  await nights(rep.property, [{ night, departures: rep.departures, ...(newest === false ? {} : { arrivals: rep.arrivals, in_house: rep.inHouse }) }]);
 }
 const log = row => q(db().from('pace_imports').upsert(row, { onConflict: 'email_id' })).catch(e => console.error('pace_imports', e.message));
 

@@ -388,7 +388,7 @@ export function start(app, mode) {
     const tool = (f, label, inner) => `<button type="button" class="fmt-btn" data-fmt="${f}" aria-label="${label}" title="${label}">${inner}</button>`;
     return head + `
     <div class="daily-bar">
-      <div class="counts">${[['arrivals', 'Arrivals'], ['departures', 'Departures'], ['stayovers', 'Stayovers']].map(([k, l]) => `<label class="f">${l}<input id="cnt-${k}" type="number" inputmode="numeric" min="0" value="${esc(doc.counts[k] ?? '')}"></label>`).join('')}</div>
+      <div class="counts">${[['arrivals', 'Arrivals'], ['departures', 'Departures'], ['inhouse', 'In house'], ...(doc.counts.stayovers ? [['stayovers', 'Stayovers']] : [])].map(([k, l]) => `<label class="f">${l}<input id="cnt-${k}" class="${D.auto?.[k] != null ? 'auto' : ''}" type="number" inputmode="numeric" min="0" value="${esc(doc.counts[k] ?? '')}" placeholder="${D.auto?.[k] ?? ''}"></label>`).join('')}</div>
       <div class="fmt-bar" role="toolbar" aria-label="Formatting">${tool('bold', 'Bold', '<b>B</b>')}${tool('italic', 'Italic', '<i>I</i>')}${tool('mark', 'Highlight', '<mark>H</mark>')}${tool('list', 'Bullet points', '• List')}</div>
     </div>
     <div class="daily-secs">${DAILY_SECTIONS.map(sec => `<section class="panel daily-sec${sec.wide ? ' wide' : ''}"><div class="panel-h"><h3>${sec.label}</h3></div>
@@ -807,7 +807,13 @@ export function start(app, mode) {
     pollTimer = setTimeout(async () => {
       const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '') || !!document.activeElement?.isContentEditable;
       if (mode === 'app' && st && !busy && !S.drawer && S.tab !== 'inspect' && S.tab !== 'staff' && !typing && document.visibilityState === 'visible') {
-        try { await reload(); render(); } catch (e) {}
+        try {
+          const D = S.tab === 'daily' && S.daily;
+          const [, fresh] = await Promise.all([reload(), D?.data ? api(`/api/daily?date=${D.date}`) : null]);
+          if (fresh && S.daily === D) D.data.auto = fresh.auto; // only the Stayntouch counts, never the notes
+          const now = document.activeElement;
+          if (!/INPUT|TEXTAREA|SELECT/.test(now?.tagName || '') && !now?.isContentEditable) render(); // someone may have started typing meanwhile
+        } catch (e) {}
       }
       if (alive) poll();
     }, 60000);

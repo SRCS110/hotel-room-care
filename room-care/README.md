@@ -110,6 +110,7 @@ Maintenance and Housekeeping work tickets with two actions: **comment** and **Ma
 ## Room status
 - Stayntouch emails its Room Status CSV every 30 minutes to `rooms@reports.staysantarosa.com`. The **Rooms** page shows the latest one together with open tickets.
 - That report lists guests. `lib/roomStatus.js` reads the file in memory and keeps only fixed status words. Guest and housekeeper names are never saved, logged or shown. Keep it that way.
+- Each report also fills in **Arrivals**, **Departures** and **In house** on that day's Daily log (`014_daily_counts.sql`). A typed number wins. Arrivals only include reservations already assigned to a room.
 - Only the newest report per hotel is stored (`room_status`, from `supabase/migrations/011_room_status.sql`).
 
 ## English / Español

@@ -8,12 +8,12 @@ export const fetchCache = 'force-no-store';
 export const revalidate = 0;
 
 const ROLES = ['frontdesk', 'manager'];
-const COUNTS = ['arrivals', 'departures', 'stayovers'];
+const COUNTS = ['arrivals', 'departures', 'inhouse', 'stayovers']; // stayovers: older days only
 const isDate = d => /^\d{4}-\d{2}-\d{2}$/.test(String(d || ''));
 const num = v => (v === '' || v === null || v === undefined || isNaN(Number(v)) ? '' : String(Math.max(0, Math.min(9999, Math.round(Number(v))))));
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-// One day's log: three counts plus a formatted note per section. Stored as JSON in daily_notes.body.
+// One day's log: counts plus a formatted note per section. Stored as JSON in daily_notes.body.
 function tidy(doc) {
   const counts = {}, sections = {}, old = doc?.sections || {};
   // Events and Staff Concerns were merged into one Notes box: carry older entries over.
@@ -40,7 +40,9 @@ export async function GET(req) {
     const row = (await q(db().from('daily_notes').select('body,updated_by,updated_at').eq('property_id', s.property).eq('log_date', date).limit(1)))[0];
     let by = '';
     if (row?.updated_by) by = (await q(db().from('staff').select('name').eq('id', row.updated_by).limit(1)))[0]?.name || '';
-    return json({ date, doc: parse(row?.body), by, at: row?.updated_at ? new Date(row.updated_at).getTime() : null });
+    // Counts from Stayntouch's Room Status. Anything typed in the log wins.
+    const o = (await q(db().from('occupancy_nights').select('arrivals,departures,in_house').eq('property_id', s.property).eq('night', date).limit(1)).catch(() => []))[0];
+    return json({ date, auto: { arrivals: o?.arrivals ?? null, departures: o?.departures ?? null, inhouse: o?.in_house ?? null }, doc: parse(row?.body), by, at: row?.updated_at ? new Date(row.updated_at).getTime() : null });
   } catch (e) { console.error(e); return fail(`Could not load the daily log. ${setupHint(e)}`, 500); }
 }
 
