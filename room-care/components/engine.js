@@ -1,7 +1,7 @@
 // Room Care UI. Plain DOM rendering (same structure as the approved prototype),
 // backed by the /api routes. Every value from the server is escaped before it is
 // placed in HTML.
-import { ROLES, DEPTS, CATS, PRIORITIES, STATUSES, guessCat, DAILY_SECTIONS } from '../lib/constants';
+import { INSPECTIONS, ROLES, DEPTS, CATS, PRIORITIES, STATUSES, guessCat, DAILY_SECTIONS } from '../lib/constants';
 import { translate } from '../lib/i18n';
 
 const DAY = 864e5;
@@ -166,11 +166,11 @@ export function start(app, mode) {
         <div class="tbl-wrap"><table><thead><tr><th></th>${byDept.map(b => `<th>${DEPTS[b.k]}</th>`).join('')}</tr></thead><tbody>
         ${[['Open', 'open'], ['In progress', 'prog'], ['On hold', 'hold'], ['Avg age of open', 'age'], ['Closed last 7 days', 'done7']].map(([l, k]) => `<tr><td class="muted">${l}</td>${byDept.map(b => `<td class="num" ${k === 'un' && b[k] ? 'style="color:var(--warn)"' : ''}>${b[k]}${k === 'age' ? 'd' : ''}</td>`).join('')}</tr>`).join('')}
         </tbody></table></div></section>
-      <section class="panel"><div class="panel-h"><h3>Turnover inspections</h3><button class="btn small primary" data-act="tab" data-v="inspect">Inspect a room</button></div>
+      ${INSPECTIONS ? `<section class="panel"><div class="panel-h"><h3>Turnover inspections</h3><button class="btn small primary" data-act="tab" data-v="inspect">Inspect a room</button></div>
         <div class="meter"><div class="row-between"><span>Inspected in last 7 days</span><b class="num">${in7} of ${rooms.length}</b></div><div class="bar"><i style="width:${pct(in7)}%;background:var(--ok)"></i></div></div>
         <div class="meter"><div class="row-between"><span>Inspected in last 30 days</span><b class="num">${in30} of ${rooms.length}</b></div><div class="bar"><i style="width:${pct(in30)}%;background:var(--ok)"></i></div></div>
-        <div class="meter"><span class="muted" style="font-size:13px">Overdue (30+ days)</span><div class="actions">${overdue.slice(0, 16).map(r => `<button class="chip" data-act="room" data-v="${esc(r)}">${esc(r)}</button>`).join('') || '<span class="muted">None</span>'}${overdue.length > 16 ? `<span class="muted">+${overdue.length - 16} more</span>` : ''}</div></div></section>
-      ${(() => { const fb = Object.fromEntries(st.inspections.map(i => [i.id, i.fails])); const iss = st.log.filter(l => l.type === 'inspection' && fb[l.insp] > 0).slice(0, 6);
+        <div class="meter"><span class="muted" style="font-size:13px">Overdue (30+ days)</span><div class="actions">${overdue.slice(0, 16).map(r => `<button class="chip" data-act="room" data-v="${esc(r)}">${esc(r)}</button>`).join('') || '<span class="muted">None</span>'}${overdue.length > 16 ? `<span class="muted">+${overdue.length - 16} more</span>` : ''}</div></div></section>` : ''}
+      ${!INSPECTIONS ? '' : (() => { const fb = Object.fromEntries(st.inspections.map(i => [i.id, i.fails])); const iss = st.log.filter(l => l.type === 'inspection' && fb[l.insp] > 0).slice(0, 6);
         return `<section class="panel" style="grid-column:1/-1"><div class="panel-h"><h3>Recent inspection issues</h3><span class="muted" style="font-size:13px">Missing items and damage from turnovers</span></div>
         <div class="ov-list">${iss.map(l => `<button class="ov-row" data-act="inspHist" data-v="${esc(l.room)}">${rmCell(l.room)}<span class="t">${esc(l.text.replace(/^Turnover inspection, /, ''))}<small>${esc(l.by)} · ${ago(l.at)}</small></span><span class="pill p-bad">${fb[l.insp]}</span></button>`).join('') || '<div class="empty">No issues found on recent turnovers.</div>'}</div></section>`; })()}
       <section class="panel full-only" style="grid-column:1/-1"><div class="panel-h"><h3>Recent activity</h3><button class="btn small ghost" data-act="tab" data-v="log">Full log</button></div>
@@ -320,8 +320,8 @@ export function start(app, mode) {
     const L = { inspection: ['Inspection', 'p-ok'], open: ['Opened', 'p-info'], update: ['Update', 'p-warn'], comment: ['Comment', 'p-neutral'], close: ['Closed', 'p-ok'] };
     return `<div class="view-head"><div><span class="eyebrow">Newest first · latest 400 events</span><h2>Activity log</h2></div>
       <div class="filters"><select data-act="logRoom" aria-label="Room"><option value="">All rooms and areas</option><optgroup label="Rooms">${st.rooms.map(r => `<option ${S.logRoom === r ? 'selected' : ''}>${esc(r)}</option>`).join('')}</optgroup>${(st.areas || []).length ? `<optgroup label="Property areas">${st.areas.map(r => `<option ${S.logRoom === r ? 'selected' : ''}>${esc(r)}</option>`).join('')}</optgroup>` : ''}</select>
-      <select data-act="logType" aria-label="Activity type"><option value="">All activity</option><option value="inspection" ${S.logType === 'inspection' ? 'selected' : ''}>Inspections</option><option value="ticket" ${S.logType === 'ticket' ? 'selected' : ''}>Tickets</option>${role() === 'manager' ? `<option value="issues" ${S.logType === 'issues' ? 'selected' : ''}>Inspection issues</option>` : ''}</select></div></div>
-    ${S.logRoom ? (() => { const i = roomInfo(S.logRoom); return `<div class="mini"><div><span class="muted">Last inspected</span><b>${i.lastIns ? ago(i.lastIns) : 'Never'}</b></div><div><span class="muted">Last maintenance</span><b>${i.lastMaint ? ago(i.lastMaint.at) : 'None'}</b></div><div><span class="muted">Open tickets</span><b>${i.open.length}</b></div></div>`; })() : ''}
+      ${INSPECTIONS ? `<select data-act="logType" aria-label="Activity type"><option value="">All activity</option><option value="inspection" ${S.logType === 'inspection' ? 'selected' : ''}>Inspections</option><option value="ticket" ${S.logType === 'ticket' ? 'selected' : ''}>Tickets</option>${role() === 'manager' ? `<option value="issues" ${S.logType === 'issues' ? 'selected' : ''}>Inspection issues</option>` : ''}</select>` : ''}</div></div>
+    ${S.logRoom ? (() => { const i = roomInfo(S.logRoom); return `<div class="mini">${INSPECTIONS ? `<div><span class="muted">Last inspected</span><b>${i.lastIns ? ago(i.lastIns) : 'Never'}</b></div>` : ''}<div><span class="muted">Last maintenance</span><b>${i.lastMaint ? ago(i.lastMaint.at) : 'None'}</b></div><div><span class="muted">Open tickets</span><b>${i.open.length}</b></div></div>`; })() : ''}
     <div class="panel tbl-wrap"><table><thead><tr><th>Room</th><th>When</th><th>Activity</th><th>Detail</th><th>By</th></tr></thead><tbody>
       ${shown.map(l => `<tr><td class="rm${isArea(l.room) ? ' area' : ''}">${esc(l.room)}</td><td class="when">${fmt(l.at)}</td><td class="act"><span class="pill ${L[l.type][1]}">${L[l.type][0]}</span></td>
       <td class="det">${l.ticket ? `<button class="linkish" data-act="ticket" data-v="${l.ticket}">${esc(l.text)}</button>` : l.insp && role() === 'manager' ? `<button class="linkish" data-act="inspHist" data-v="${esc(l.room)}">${esc(l.text)}</button>` : esc(l.text)}</td><td class="by muted" style="white-space:nowrap;font-size:14px">${esc(l.by)}, ${roleLabel(l.role)}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">No activity yet</td></tr>'}
@@ -571,11 +571,11 @@ export function start(app, mode) {
             <div class="row-between"><span class="muted" style="font-size:13px">Posting as ${esc(st.me.name)} · opens a new ${DEPTS[S.cmDept].toLowerCase()} ticket</span><button class="btn primary" type="submit">Submit ticket</button></div>
           </form>
           ${isArea(r) ? '' : `<div class="mini">
-            <div><span class="muted">Last inspected</span><b>${i.lastIns ? ago(i.lastIns) : 'Never'}</b></div>
+            ${INSPECTIONS ? `<div><span class="muted">Last inspected</span><b>${i.lastIns ? ago(i.lastIns) : 'Never'}</b></div>` : ''}
             <div><span class="muted">Last maintenance</span><b>${i.lastMaint ? ago(i.lastMaint.at) : 'None'}</b></div>
             <div><span class="muted">Open</span><b>${i.open.length}${i.ooo ? ' · <span style="color:var(--bad)">OOO</span>' : ''}</b></div>
           </div>`}
-          <div class="actions">${role() !== 'frontdesk' && !isArea(r) ? `<button class="btn small" data-act="inspectRoom" data-v="${esc(r)}">Turnover inspection</button>` : ''}${role() === 'manager' && !isArea(r) && i.ins.length ? `<button class="btn small" data-act="inspHist" data-v="${esc(r)}">Last ${Math.min(3, i.ins.length)} inspections</button>` : ''}${simple() ? '' : `<button class="btn small ghost" data-act="logFor" data-v="${esc(r)}">${isArea(r) ? 'Area log' : 'Room log'}</button>`}</div>
+          <div class="actions">${INSPECTIONS && role() !== 'frontdesk' && !isArea(r) ? `<button class="btn small" data-act="inspectRoom" data-v="${esc(r)}">Turnover inspection</button>` : ''}${INSPECTIONS && role() === 'manager' && !isArea(r) && i.ins.length ? `<button class="btn small" data-act="inspHist" data-v="${esc(r)}">Last ${Math.min(3, i.ins.length)} inspections</button>` : ''}${simple() ? '' : `<button class="btn small ghost" data-act="logFor" data-v="${esc(r)}">${isArea(r) ? 'Area log' : 'Room log'}</button>`}</div>
           <div style="display:grid;gap:10px"><span class="eyebrow">${seesAll() ? 'All tickets' : DEPTS[role()] + ' tickets'} for ${isArea(r) ? esc(r.toLowerCase()) : 'this room'} · ${feed.length}</span>
             <div class="feed">${feed.map(t => `<button class="cmt" data-act="ticket" data-v="${t.id}">
               <div class="cmt-h"><b>${esc(t.reportedBy)}</b><span class="muted">${roleLabel(t.reportedRole)} · ${fmt(t.createdAt)}</span></div>

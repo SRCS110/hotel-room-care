@@ -5,6 +5,9 @@ export const ROLES = {
   maintenance:  { label: 'Maintenance',  tabs: ['queue', 'rooms', 'inspect', 'log'],                mobile: ['queue'] },
   manager:      { label: 'Manager',      tabs: ['overview', 'daily', 'tickets', 'rooms', 'inspect', 'linen', 'log', 'staff'], mobile: ['overview', 'daily', 'tickets', 'rooms', 'inspect'] }
 };
+// Turnover inspections are paused: hidden everywhere, past records kept. Set to true to bring them back.
+export const INSPECTIONS = false;
+if (!INSPECTIONS) Object.values(ROLES).forEach(r => { r.tabs = r.tabs.filter(t => t !== 'inspect'); r.mobile = r.mobile.filter(t => t !== 'inspect'); });
 export const DEPTS = { maintenance: 'Maintenance', housekeeping: 'Housekeeping' };
 export const CATS = {
   maintenance: ['Plumbing', 'Electrical', 'HVAC', 'Lock / door', 'TV / tech', 'Furniture', 'Paint / walls', 'Flooring', 'Appliance', 'Safety', 'Other'],

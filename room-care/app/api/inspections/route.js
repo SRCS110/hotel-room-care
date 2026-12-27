@@ -3,6 +3,7 @@ import { json, fail, requireSession, sameOrigin } from '@/lib/session';
 import { getRoom, logEvent, clean } from '@/lib/data';
 
 const KEEP = 3; // full sheets kept per room
+import { INSPECTIONS } from '@/lib/constants';
 
 export const dynamic = 'force-dynamic';
 export const fetchCache = 'force-no-store';
@@ -10,6 +11,7 @@ export const revalidate = 0;
 
 // Submit a turnover inspection. Records what was missing or wrong; tickets are filed from the Rooms page.
 export async function POST(req) {
+  if (!INSPECTIONS) return fail('Turnover inspections are paused.', 403);
   if (!sameOrigin(req)) return fail('Bad request.', 400);
   const s = await requireSession(['maintenance', 'housekeeping', 'manager']); if (s.error) return s.error;
   try {

@@ -1,6 +1,7 @@
 import { db, q, setupHint } from '@/lib/db';
 import { json, fail, requireSession } from '@/lib/session';
 import { getProperty, code } from '@/lib/data';
+import { INSPECTIONS } from '@/lib/constants';
 
 export const dynamic = 'force-dynamic';
 export const fetchCache = 'force-no-store';
@@ -42,9 +43,10 @@ export async function GET() {
     let lq = db().from('activity_log').select('id,room_id,kind,department,staff_id,ticket_id,inspection_id,summary,created_at')
       .in('room_id', roomIds).order('created_at', { ascending: false }).limit(400);
     if (!seesAll) lq = lq.or(`department.is.null,department.eq.${me.portal}`);
+    if (!INSPECTIONS) lq = lq.neq('kind', 'inspection');
     // Latest Stayntouch room status. Missing table or no report yet: the app just doesn't show the In house view.
     const hq = q(db().from('room_status').select('number,front,hk,service,service_until,reported_at').eq('property_id', prop.id)).catch(() => []);
-    const [tickets, ooo, inspections, log, house] = await Promise.all([q(tq), q(oooQ), q(iq), q(lq), hq]);
+    const [tickets, ooo, inspections, log, house] = await Promise.all([q(tq), q(oooQ), INSPECTIONS ? q(iq) : [], q(lq), hq]);
 
     const groups = [];
     checklist.forEach(c => { let g = groups.find(x => x.group === c.grp); if (!g) groups.push(g = { group: c.grp, items: [] }); g.items.push({ id: c.id, label: c.label }); });

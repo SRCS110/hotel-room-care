@@ -68,6 +68,8 @@ curl -s  https://staff.staysantarosa.com/robots.txt                 # expect: Di
 On a phone, Maintenance sees a single screen: the active tickets for the current hotel, urgent first, with the hotel toggle above. Opening a ticket gives two actions: **Post comment** and **Mark done**. Mark done also saves anything typed in the comment box. There's no accepting or assigning tickets, for any department. On a computer, Maintenance still has the full Queue, Rooms, Turnover and Log tabs.
 
 ## Turnover inspections
+**Paused.** Hidden from every screen; past inspections stay in the database. To bring them back, set `INSPECTIONS = true` in `lib/constants.js`.
+
 - The Turnover tab has 26 checks in four groups: **Linens & amenities** (robes, extra blanket, pillows, towels, hangers, hair dryer, iron, coffee, toiletries, remote), **Works & present**, **Clean** and **Damage**. Each check is marked OK, Issue or N/A, and an issue can have a short note.
 - Inspections don't create tickets. File tickets from the Rooms page.
 - **Who sees what:** Housekeeping, Maintenance and managers can record turnovers. Only **managers** can see the history, the issue details, the **Inspection issues** filter in the Log, and the **Recent inspection issues** panel on the Overview. The server enforces this. Other portals' logs only show "Turnover inspection completed".

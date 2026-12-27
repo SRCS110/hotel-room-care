@@ -210,7 +210,7 @@ button.cmt:hover{border-color:var(--ink)}
 .cmt-f{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .cmt.reply{margin-left:18px;border-left:3px solid var(--gold);background:var(--band)}
 .cmt.reply.upd{border-left-color:var(--terracotta)}
-.mini{display:grid;grid-template-columns:repeat(3,1fr);background:var(--band)}
+.mini{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));background:var(--band)}
 .mini div{display:grid;gap:1px;padding:10px 12px;border-left:1px solid var(--line);font-size:12px}
 .mini div:first-child{border-left:0}
 .mini b{font-size:15px;font-weight:500}
