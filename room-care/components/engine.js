@@ -463,14 +463,13 @@ export function start(app, mode) {
   }
   const nv = v => (v === '' || v === null || v === undefined ? 0 : Number(v) || 0);
   const r0 = n => Math.round(n), r1 = n => Math.round(n * 10) / 10;
-  // Room numbers aren't typed any more. The forecast wins; without one, a number saved in an older week, then the rooms sold that night.
+  // Only pickup is typed. For the rest, the forecast wins; without one, a number saved in an older week, then the rooms sold that night.
   const linAuto = (date, k) => S.linen.data.occ?.[date]?.[k] ?? '';
   const linRoom = (date, k, saved) => (linAuto(date, 'forecast') || saved === '' || saved == null ? linAuto(date, k) : saved);
   const linDep = (d, date) => nv(linRoom(date, 'departures', d.departures));
-  const linPick = (d, date) => (linAuto(date, 'forecast') ? 0 : nv(d.pickup)); // a guess typed in older weeks
   function linenCalc() {
     const L = S.linen, E = L.edit, w = L.week, items = L.data.items.filter(i => i.active).map(i => ({ ...i, par: E.pars[i.id] ?? i.par }));
-    const tot = E.days.map((d, i) => linDep(d, addDays(w, i)) + linPick(d, addDays(w, i)));
+    const tot = E.days.map((d, i) => linDep(d, addDays(w, i)) + nv(d.pickup));
     const pre = E.preDays.reduce((a, d, i) => a + linDep(d, addDays(w, i - 3)), 0);
     const rows = items.map(it => {
       const daily = tot.map(t => t * it.par), week = daily.reduce((a, b) => a + b, 0);
@@ -493,7 +492,7 @@ export function start(app, mode) {
     const E = L.edit, C = linenCalc(), rc = L.data.roomCount || 1;
     const preDates = [addDays(w, -3), addDays(w, -2), addDays(w, -1)];
     const inp = (id, v) => `<input id="${id}" class="cell" type="number" inputmode="decimal" min="0" step="any" value="${v ?? ''}">`;
-    const hasPick = E.days.some((d, i) => linPick(d, days[i]) > 0), gaps = [...preDates, ...days].filter((d, i) => d < ymd(Date.now()) && linRoom(d, 'departures', (i < 3 ? E.preDays[i] : E.days[i - 3]).departures) === '');
+    const gaps = [...preDates, ...days].filter((d, i) => d < ymd(Date.now()) && linRoom(d, 'departures', (i < 3 ? E.preDays[i] : E.days[i - 3]).departures) === '');
     const hasOcc = Object.keys(L.data.occ || {}).length > 0;
     const dayHead = `<th></th>${days.map(d => `<th data-user>${esc(dShort(d))}</th>`).join('')}<th>Total</th>`;
     return head + `
@@ -502,13 +501,13 @@ export function start(app, mode) {
       <button class="btn small" data-act="linenSettings">${S.linenSettings ? 'Hide item settings' : 'Item settings'}</button></div></div>
     ${S.linenSettings ? linenSettings() : ''}
     <section class="panel"><div class="panel-h"><h3>Rooms</h3><label class="btn small file-btn">Upload forecast<input id="lin-forecast" type="file" accept=".csv,text/csv" multiple></label></div>
-      <p class="muted lin-note">Filled in from the Stayntouch forecast.${gaps.length ? ` <b>${gaps.length === 1 ? '1 day is' : `${gaps.length} days are`} missing departures.</b> Upload a forecast run for those dates.` : ''}</p>
+      <p class="muted lin-note">Filled in from the Stayntouch forecast. Type your estimated pickup.${gaps.length ? ` <b>${gaps.length === 1 ? '1 day is' : `${gaps.length} days are`} missing departures.</b> Upload a forecast run for those dates.` : ''}</p>
       <div class="tbl-wrap"><table class="lin"><thead><tr>${dayHead}</tr></thead><tbody>
         ${hasOcc ? `<tr class="muted"><td>Rooms booked</td>${days.map(d => `<td class="num">${linAuto(d, 'booked')}</td>`).join('')}<td class="num">${days.reduce((a, d) => a + nv(linAuto(d, 'booked')), 0)}</td></tr>` : ''}
         <tr><td>Rooms to sell</td>${E.days.map((d, i) => `<td class="num">${linRoom(days[i], 'available', d.rooms_to_sell)}</td>`).join('')}<td></td></tr>
         ${days.some(d => linAuto(d, 'arrivals') !== '') ? `<tr class="muted"><td>Arrivals</td>${days.map(d => `<td class="num">${linAuto(d, 'arrivals')}</td>`).join('')}<td class="num">${days.reduce((a, d) => a + nv(linAuto(d, 'arrivals')), 0)}</td></tr>` : ''}
         <tr><td>Departures</td>${E.days.map((d, i) => `<td class="num">${linRoom(days[i], 'departures', d.departures)}</td>`).join('')}<td class="num">${E.days.reduce((a, d, i) => a + linDep(d, days[i]), 0)}</td></tr>
-        ${hasPick ? `<tr><td>Pickup</td>${E.days.map((d, i) => `<td class="num">${linPick(d, days[i]) || ''}</td>`).join('')}<td class="num">${E.days.reduce((a, d, i) => a + linPick(d, days[i]), 0)}</td></tr>` : ''}
+        <tr><td>Estimated pickup</td>${E.days.map((d, i) => `<td>${inp(`ld-${i}-pickup`, d.pickup)}</td>`).join('')}<td class="num">${E.days.reduce((a, d) => a + nv(d.pickup), 0)}</td></tr>
         <tr class="sum"><td>Rooms serviced</td>${C.tot.map(t => `<td class="num">${t}</td>`).join('')}<td class="num">${C.tot.reduce((a, b) => a + b, 0)}</td></tr>
         <tr class="muted"><td>% of ${rc} rooms</td>${C.tot.map(t => `<td class="num">${Math.round(t / rc * 100)}%</td>`).join('')}<td></td></tr>
       </tbody></table></div></section>
@@ -735,7 +734,8 @@ export function start(app, mode) {
     if (e.target.classList?.contains('rte')) syncSection(e.target);
     if (S.linen?.edit) {
       const E = S.linen.edit, v = e.target.value; let hit = true, m;
-      if ((m = id.match(/^lo-(\d+)$/))) E.onHand[m[1]] = v;
+      if ((m = id.match(/^ld-(\d)-pickup$/))) E.days[+m[1]].pickup = v;
+      else if ((m = id.match(/^lo-(\d+)$/))) E.onHand[m[1]] = v;
       else if ((m = id.match(/^lq-(\d+)$/))) E.orderQty[m[1]] = v;
       else if (id === 'lin-notes') E.notes = v;
       else hit = false;
