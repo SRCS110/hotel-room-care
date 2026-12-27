@@ -503,6 +503,7 @@ export function start(app, mode) {
       <div class="tbl-wrap"><table class="lin"><thead><tr>${dayHead}</tr></thead><tbody>
         ${hasOcc ? `<tr class="muted"><td>Rooms booked</td>${days.map(d => `<td class="num">${linAuto(d, 'booked')}</td>`).join('')}<td class="num">${days.reduce((a, d) => a + nv(linAuto(d, 'booked')), 0)}</td></tr>` : ''}
         <tr><td>Rooms to sell</td>${E.days.map((d, i) => `<td>${inp(`ld-${i}-rooms_to_sell`, d.rooms_to_sell, linAuto(days[i], 'available'))}</td>`).join('')}<td></td></tr>
+        ${days.some(d => linAuto(d, 'arrivals') !== '') ? `<tr class="muted"><td>Arrivals</td>${days.map(d => `<td class="num">${linAuto(d, 'arrivals')}</td>`).join('')}<td class="num">${days.reduce((a, d) => a + nv(linAuto(d, 'arrivals')), 0)}</td></tr>` : ''}
         <tr><td>Departures</td>${E.days.map((d, i) => `<td>${inp(`ld-${i}-departures`, d.departures, linAuto(days[i], 'departures'))}</td>`).join('')}<td class="num">${E.days.reduce((a, d, i) => a + linDep(d, days[i]), 0)}</td></tr>
         <tr><td>Pickup</td>${E.days.map((d, i) => `<td>${inp(`ld-${i}-pickup`, d.pickup)}</td>`).join('')}<td class="num">${E.days.reduce((a, d) => a + nv(d.pickup), 0)}</td></tr>
         <tr class="sum"><td>Rooms serviced</td>${C.tot.map(t => `<td class="num">${t}</td>`).join('')}<td class="num">${C.tot.reduce((a, b) => a + b, 0)}</td></tr>

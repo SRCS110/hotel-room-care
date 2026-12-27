@@ -1,6 +1,7 @@
 import { db, q, setupHint } from '@/lib/db';
 import { json, fail, requireSession, sameOrigin } from '@/lib/session';
 import { clean } from '@/lib/data';
+import { nightCounts } from '@/lib/nights';
 
 export const dynamic = 'force-dynamic';
 export const fetchCache = 'force-no-store';
@@ -21,13 +22,13 @@ export async function GET(req) {
       q(db().from('linen_weeks').select('*').eq('property_id', s.property).eq('week_start', week).limit(1)),
       q(db().from('linen_weeks').select('week_start').eq('property_id', s.property).order('week_start', { ascending: false }).limit(60)),
       q(db().from('rooms').select('id').eq('property_id', s.property).eq('kind', 'room')),
-      q(db().from('occupancy_nights').select('night,booked,available,departures').eq('property_id', s.property).gte('night', shift(-3)).lte('night', shift(6))).catch(() => []),
+      nightCounts(s.property, shift(-3), shift(6)),
       q(db().from('pace_daily_rooms').select('stay_date,rooms').eq('hotel_id', s.property).gte('stay_date', shift(-3)).lte('stay_date', shift(6))).catch(() => [])
     ]);
     const w = rows[0];
     // Past nights: rooms left unsold = all rooms minus rooms sold (Pace's nightly history). A Stayntouch report for the night wins.
-    const nights = Object.fromEntries(sold.map(d => [d.stay_date, { booked: d.rooms, available: Math.max(0, rooms.length - d.rooms), departures: null }]));
-    for (const o of occ) { const h = nights[o.night]; nights[o.night] = { booked: o.booked ?? h?.booked ?? null, available: o.available ?? h?.available ?? null, departures: o.departures }; }
+    const nights = Object.fromEntries(sold.map(d => [d.stay_date, { booked: d.rooms, available: Math.max(0, rooms.length - d.rooms), arrivals: null, departures: null }]));
+    for (const [k, o] of Object.entries(occ)) nights[k] = { booked: o.booked ?? nights[k]?.booked ?? null, available: o.available ?? nights[k]?.available ?? null, arrivals: o.arrivals, departures: o.departures };
     return json({
       week, roomCount: rooms.length,
       items: items.map(i => ({ id: i.id, name: i.name, par: Number(i.par), price: Number(i.unit_price), bundle: i.bundle_size, active: i.active })),

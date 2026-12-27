@@ -2,6 +2,7 @@ import { db, q, setupHint } from '@/lib/db';
 import { json, fail, requireSession, sameOrigin } from '@/lib/session';
 import { cleanHtml } from '@/lib/richtext';
 import { DAILY_SECTIONS } from '@/lib/constants';
+import { nightCounts } from '@/lib/nights';
 
 export const dynamic = 'force-dynamic';
 export const fetchCache = 'force-no-store';
@@ -40,9 +41,9 @@ export async function GET(req) {
     const row = (await q(db().from('daily_notes').select('body,updated_by,updated_at').eq('property_id', s.property).eq('log_date', date).limit(1)))[0];
     let by = '';
     if (row?.updated_by) by = (await q(db().from('staff').select('name').eq('id', row.updated_by).limit(1)))[0]?.name || '';
-    // Counts from Stayntouch's Room Status. Anything typed in the log wins.
-    const o = (await q(db().from('occupancy_nights').select('arrivals,departures,in_house').eq('property_id', s.property).eq('night', date).limit(1)).catch(() => []))[0];
-    return json({ date, auto: { arrivals: o?.arrivals ?? null, departures: o?.departures ?? null, inhouse: o?.in_house ?? null }, doc: parse(row?.body), by, at: row?.updated_at ? new Date(row.updated_at).getTime() : null });
+    // Counts from Stayntouch. Anything typed in the log wins.
+    const o = (await nightCounts(s.property, date, date))[date];
+    return json({ date, auto: { arrivals: o?.arrivals ?? null, departures: o?.departures ?? null, inhouse: o?.inhouse ?? null }, doc: parse(row?.body), by, at: row?.updated_at ? new Date(row.updated_at).getTime() : null });
   } catch (e) { console.error(e); return fail(`Could not load the daily log. ${setupHint(e)}`, 500); }
 }
 

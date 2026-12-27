@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { db, q } from '@/lib/db';
 import { json, fail } from '@/lib/session';
 import { isBob, readBob, mergeBob } from '@/lib/pace/bob';
+import { isForecast, readForecast } from '@/lib/forecast';
 import { isRoomStatus, readRoomStatus } from '@/lib/roomStatus';
 import { held, outline } from '@/lib/csv';
 
@@ -40,7 +41,7 @@ async function openMail(id) {
   if (files[0].size > 2e6 || !/^https:\/\//.test(files[0].download_url || '')) throw held('The attached file couldn’t be read.');
   const f = await fetch(files[0].download_url, { cache: 'no-store', signal: AbortSignal.timeout(10000) });
   if (!f.ok) throw new Error(`Attachment answered ${f.status}`);
-  return { mail, text: await f.text() };
+  return { mail, text: await f.text(), filename: files[0].filename };
 }
 // Room counts for the Linen page. A problem here never blocks the report itself.
 const nights = (property, rows) => q(db().rpc('occupancy_save', { p_property: property, p_rows: rows })).catch(e => console.error('occupancy_nights', e.message));
@@ -54,10 +55,19 @@ async function importPace(text) {
   await nights(rep.hotel, rep.nights);
   return rep;
 }
+const localDay = at => new Date(at).toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
+async function roomLists() {
+  const hotels = {};
+  for (const r of await q(db().from('rooms').select('property_id,number').eq('kind', 'room'))) (hotels[r.property_id] ||= []).push(r.number);
+  return hotels;
+}
+async function importForecast(text, at, filename) {
+  const sizes = Object.fromEntries(Object.entries(await roomLists()).map(([p, l]) => [p, l.length]));
+  const rep = readForecast(text, sizes, localDay(at), filename);
+  await q(db().rpc('forecast_save', { p_property: rep.property, p_at: at, p_rows: rep.rows }));
+}
 async function importRooms(text, at) {
-  const list = await q(db().from('rooms').select('property_id,number').eq('kind', 'room')), hotels = {};
-  for (const r of list) (hotels[r.property_id] ||= []).push(r.number);
-  const night = new Date(at).toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' }), rep = readRoomStatus(text, hotels, night);
+  const hotels = await roomLists(), night = localDay(at), rep = readRoomStatus(text, hotels, night);
   const newest = await q(db().rpc('room_status_save', { p_property: rep.property, p_at: at, p_rows: rep.rows }));
   await nights(rep.property, [{ night, departures: rep.departures, ...(newest === false ? {} : { arrivals: rep.arrivals, in_house: rep.inHouse }) }]);
 }
@@ -78,10 +88,12 @@ export async function POST(req) {
     if (last[0]?.email_id !== id) return json({ ok: true });
   }
   try {
-    const { mail, text } = await openMail(id);
+    const { mail, text, filename } = await openMail(id);
+    const at = new Date(mail.created_at || Date.now()).toISOString();
+    if (isForecast(text)) { await importForecast(text, at, filename); return json({ ok: true }); }
     if (!isBob(text)) {
       if (!isRoomStatus(text)) { console.warn('unknown report', outline(text)); throw held('The file isn’t a report this app reads.'); }
-      await importRooms(text, new Date(mail.created_at || Date.now()).toISOString());
+      await importRooms(text, at);
       return json({ ok: true });
     }
     const rep = await importPace(text);
