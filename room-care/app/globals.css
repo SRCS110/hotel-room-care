@@ -123,12 +123,11 @@ main{padding-block:28px 72px;display:grid;gap:22px}
 .room.s-ok .st{background:var(--ok)} .room.s-due .st{background:var(--warn)} .room.s-tk .st{background:var(--info)} .room.s-ooo .st{background:var(--bad)}
 .room.s-ooo{background:var(--bad-soft);border-color:color-mix(in srgb,var(--bad) 35%,var(--line))}
 .room.dim{opacity:.28}
-.hk-dirty{--hk:var(--bad);--hk-soft:var(--bad-soft)} .hk-clean{--hk:#D9A400;--hk-soft:#FFF3C4} .hk-insp{--hk:var(--ok);--hk-soft:var(--ok-soft)} .hk-ooo{--hk:var(--muted);--hk-soft:var(--band-2)}
-@media (prefers-color-scheme:dark){.hk-clean{--hk:#E8BE3A;--hk-soft:#443808}}
-.grid.house .room[class*=hk-]{background:var(--hk-soft);border-color:var(--hk)} .grid.house .room[class*=hk-] .st{background:var(--hk)} .grid.house .room .meta{color:var(--ink)}
+.hk-dirty{--hk:#B8655C} .hk-clean{--hk:#CDA84E} .hk-insp{--hk:#7A9E84} .hk-ooo{--hk:var(--muted)}
+.grid.house .room[class*=hk-] .st{background:var(--hk);height:4px} .grid.house .room.hk-ooo{background:var(--band)} .grid.house .room.hk-ooo .no{color:var(--muted)}
 .tk-badge{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--night);color:var(--page);font-size:12px;font-weight:600;line-height:1;font-variant-numeric:tabular-nums}
 .room .tk-badge{position:absolute;top:5px;left:5px}
-.hk-key{display:flex;gap:6px 16px;flex-wrap:wrap;font-size:13px;color:var(--muted)} .hk-key span{display:inline-flex;align-items:center;gap:6px} .hk-key i{width:14px;height:14px;background:var(--hk-soft);border:2px solid var(--hk)}
+.hk-key{display:flex;gap:6px 16px;flex-wrap:wrap;font-size:13px;color:var(--muted)} .hk-key span{display:inline-flex;align-items:center;gap:6px} .hk-key i{width:16px;height:4px;background:var(--hk)}
 .house-banner{display:flex;gap:4px 16px;flex-wrap:wrap;padding:12px 16px;background:var(--gold-soft);border-left:3px solid var(--gold);font-weight:500}
 .house-banner.late{background:var(--bad-soft);border-left-color:var(--bad);color:var(--bad)}
 .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
