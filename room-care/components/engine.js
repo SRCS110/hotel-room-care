@@ -500,7 +500,7 @@ export function start(app, mode) {
       <div class="actions">${L.data.recent.length ? `<select id="lin-recent" aria-label="Saved weeks"><option value="">Saved weeks</option>${L.data.recent.map(r => `<option value="${r}" ${r === w ? 'selected' : ''}>${esc(dShort(r))}</option>`).join('')}</select>` : ''}
       <button class="btn small" data-act="linenSettings">${S.linenSettings ? 'Hide item settings' : 'Item settings'}</button></div></div>
     ${S.linenSettings ? linenSettings() : ''}
-    <section class="panel"><div class="panel-h"><h3>Rooms</h3><label class="btn small file-btn">Upload forecast<input id="lin-forecast" type="file" accept=".csv,text/csv" multiple></label></div>
+    <section class="panel"><div class="panel-h"><h3>Rooms</h3><label class="btn small file-btn">Upload report<input id="lin-forecast" type="file" accept=".csv,text/csv" multiple></label></div>
       <p class="muted lin-note">Filled in from the Stayntouch forecast. Type your estimated pickup.${gaps.length ? ` <b>${gaps.length === 1 ? '1 day is' : `${gaps.length} days are`} missing departures.</b> Upload a forecast run for those dates.` : ''}</p>
       <div class="tbl-wrap"><table class="lin"><thead><tr>${dayHead}</tr></thead><tbody>
         ${hasOcc ? `<tr class="muted"><td>Rooms booked</td>${days.map(d => `<td class="num">${linAuto(d, 'booked')}</td>`).join('')}<td class="num">${days.reduce((a, d) => a + nv(linAuto(d, 'booked')), 0)}</td></tr>` : ''}
