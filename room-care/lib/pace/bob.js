@@ -26,7 +26,7 @@ export function readBob(text) {
     const a = num(r[1]), v = num(r[5]), p = num(r[7]), b = num(r[8]), gv = num(r[9]);
     rooms = Math.max(rooms, a + num(r[3]) + num(r[4])); rn += a; rev += v;
     nights.push({ night: k, booked: Math.max(0, a - b), available: Math.max(0, num(r[3])) });
-    if (!k.startsWith(`${YEAR}-`)) continue; // the file starts today, so it can include nights in other years
+    if (!k.startsWith(`${YEAR}-`)) continue; // only 2027 is tracked: the next 365 days also run into 2026 or 2028
     covered.push(k);
     if (a || v) days[k] = [a, v, b, b ? Math.round(gv * b / (p + b) * 100) / 100 : 0];
   }
@@ -41,11 +41,13 @@ export function readBob(text) {
   return { hotel, date, days, covered, nights, past };
 }
 
-// The file only covers some nights. Every other night keeps its last known numbers.
+// The file only covers some nights. Every other night keeps its last known numbers, and nights before the report's date are history: never changed here.
 export function mergeBob(rep, snapshots) {
   const base = Object.values(snapshots || {}).filter(s => s.hotel === rep.hotel && s.date <= rep.date).sort((a, b) => (a.date < b.date ? 1 : -1))[0];
   if (!base) throw bad('There’s no earlier report to fill in the nights this one leaves out.');
   const days = Object.fromEntries(Object.entries(base.days).filter(([k]) => k.startsWith(`${YEAR}-`)));
-  for (const k of rep.covered) delete days[k];
-  return { hotel: rep.hotel, date: rep.date, blocks: base.date === rep.date || rep.covered.length > 300 ? true : base.blocks, days: { ...days, ...rep.days } };
+  const open = k => k >= rep.date;
+  for (const k of rep.covered) if (open(k)) delete days[k];
+  const fresh = Object.fromEntries(Object.entries(rep.days).filter(([k]) => open(k)));
+  return { hotel: rep.hotel, date: rep.date, blocks: base.date === rep.date || rep.covered.length > 300 ? true : base.blocks, days: { ...days, ...fresh } };
 }

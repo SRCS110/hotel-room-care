@@ -78,7 +78,7 @@ table{width:100%;border-collapse:collapse;font-size:16px}th{font-weight:500;colo
 
 <section class="soft" style="display:grid;gap:8px;font-size:15px"><h2 style="color:var(--ink)">How to keep this current</h2>
 <p><b>Each week:</b> export Business on the Books for 01/01/2027 to 12/31/2027 and add it here. The page keeps every dated report, so pickup shows by itself.</p>
-<p><b>With it, to move last year's comparison forward:</b> export Reservations By User for arrivals 01/01/2026 to 12/31/2026, for bookings made up to the same date last year. Guest names are dropped before anything is saved.</p>
+<p><b>With it, to move last year's comparison forward:</b> export Reservations By User for arrivals 01/01/2026 to 12/31/2026 (later arrivals are ignored), for bookings made up to today. One export covers the rest of the year. Guest names are dropped before anything is saved.</p>
 <p><b>To fill in 2026 results:</b> add a Business on the Books export for 2026. Only full months that have ended are used.</p>
 <p><b>How it counts:</b> 2027 comes from Business on the Books, which counts revenue by night stayed. Last year comes from Reservations By User, with each whole stay counted in its arrival month. Room nights with a $0 rate are left out of both years, wherever the report shows them, unless you check Include $0 rates. A stay that crosses a month end can therefore shift slightly between months. Occupancy and RevPAR use every room, including out-of-order rooms. Last year means bookings made by the same date a year earlier and not cancelled since. Those have had a year to cancel, and last year's report can't show unsold group blocks, so 2027 leads look somewhat larger than they are.</p></section>
 
@@ -236,17 +236,20 @@ function read(name,text){let R=csv(text),gen=null;
   const h=Object.keys(H).find(x=>H[x].rooms===rooms);if(!h)throw`This report shows ${rooms} rooms, which doesn't match either hotel.`;
   if(tot&&(Math.abs(tot[0]-rn)>.5||Math.abs(tot[1]-rev)>1))throw'The daily rows don’t add up to the printed totals, so it wasn’t loaded. Export it again.';
   if((by[TY]||0)>(by[LY]||0)){const full=by[TY]>=365,date=gen||runDate(name),cov=full?null:R.map(r=>iso(r[0])).filter(k=>k&&k.startsWith(TY+'-'));for(const k in days)if(!k.startsWith(TY+'-'))delete days[k];
-  if(cov&&!D.snap[`${h}_${date}`])throw`This covers only ${by[TY]} days of 2027. Export 01/01/2027 to 12/31/2027 so the other months aren’t lost.`;
-  return{kind:'bob',h,date,days,cov,note:`${rn.toLocaleString()} room nights, ${usd(rev)}`+(full?'':`. It covers ${by[TY]} days, so only those dates will be updated in the ${nd(date)} report. The rest stay as they are.`)}}
+  // Same rules as mergeBob in lib/pace/bob.js: only 2027, uncovered nights keep their last numbers, and nights before the report date never change.
+  const base=snaps(h).filter(s=>s.date<=date).pop();if(cov&&!base)throw`This covers only ${by[TY]||0} days of 2027, and there’s no earlier report to fill in the rest. Export 01/01/2027 to 12/31/2027.`;
+  return{kind:'bob',h,date,days,cov,note:`${rn.toLocaleString()} room nights, ${usd(rev)}`+(full?'':`. It covers ${by[TY]} nights of 2027. The rest keep their last known numbers.`)}}
   const date=gen||runDate(name),mon=MO.map((_,i)=>{const p=`${LY}-${pad(i+1)}`,n=dim(LY,i+1);if(`${p}-${pad(n)}`>=date)return null;let c=0,a=0,v=0;for(const r of R){const k=iso(r[0]);if(k&&k.startsWith(p)){c++;a+=num(r[1]);v+=num(r[5])}}return c===n?[a,Math.round(v*100)/100]:null});
   if(!mon.some(Boolean))throw'This 2026 report has no full, finished months.';
   const daily={};for(const r of R){const k=iso(r[0]);if(k&&k.startsWith(LY+'-')&&k<date)daily[k]=num(r[1])}
   return{kind:'fin',h,months:mon,daily,note:`Full 2026 months: ${mon.map((x,i)=>x&&MO[i]).filter(Boolean).join(', ')}`}}
  const hi=R.findIndex(r=>r.includes('Confirm No')&&r.includes('Rate Amount'));
- if(hi>=0){const K=n=>R[hi].indexOf(n),i={t:K('Type'),c:K('Confirm No'),g:K('Guest'),rt:K('Room Type'),n:K('No of Nights'),a:K('Arrival Date'),r:K('Rate Amount'),d:K('Created Date')},rows=[];let ah=0,all=0,thr='',future=0;
-  for(const r of R.slice(hi+1)){if(!r[i.c])continue;const a=iso(r[i.a]),d=iso(r[i.d]);if(!a||!d)continue;all++;if(/Cityscape|Urban King/.test(r[i.rt]))ah++;if(a.slice(0,4)>=TY||d>=`${LY}-12-31`){future++;continue}if(d>thr)thr=d;if(isTest(r[i.g])||+a.slice(0,4)!==LY)continue;const n=num(r[i.n]);rows.push([r[i.c],d,a,n,num(r[i.r]),/^cancel/i.test(r[i.t])?1:0])}
-  if(all&&!rows.length&&!future)throw'None of these reservations arrive in 2026.';if(!all)throw'This report has no reservations in it, so there’s nothing to add.';
-  if(future>all*.05)throw'This includes 2027 arrivals. For 2027, add Business on the Books instead. Reservations By User is only for 2026 arrivals.';
+ if(hi>=0){const K=n=>R[hi].indexOf(n),i={t:K('Type'),c:K('Confirm No'),g:K('Guest'),rt:K('Room Type'),n:K('No of Nights'),a:K('Arrival Date'),r:K('Rate Amount'),d:K('Created Date')},rows=[];let ah=0,all=0,thr='',first='9';
+  for(const r of R.slice(hi+1)){if(!r[i.c])continue;const a=iso(r[i.a]),d=iso(r[i.d]);if(!a||!d)continue;all++;if(/Cityscape|Urban King/.test(r[i.rt]))ah++;if(+a.slice(0,4)!==LY||d>`${LY}-12-31`)continue;if(a<first)first=a;if(d>thr)thr=d; // last year's side only: 2027 and 2028 arrivals are ignored
+   if(isTest(r[i.g]))continue;const n=num(r[i.n]);rows.push([r[i.c],d,a,n,num(r[i.r]),/^cancel/i.test(r[i.t])?1:0])}
+  if(!all)throw'This report has no reservations in it, so there’s nothing to add.';
+  // A next-365-days export only has the last few 2026 arrivals. Saving it would mark last year as complete when it isn't.
+  if(!rows.length||first>`${LY}-01-31`)throw`${rows.length?`This only has 2026 arrivals from ${nd(first)} on`:'This has no 2026 arrivals'}, so it can’t update last year’s side of the comparison. Export Reservations By User with arrivals starting 01/01/2026. Anything it lists for 2027 or 2028 is ignored.`;
   return{kind:'ly',h:ah?'arthouse':'hotele',rows,date:thr,note:`${rows.length} reservations arriving in 2026, names removed`}}
  throw'This isn’t a Business on the Books or Reservations By User CSV.'}
 async function take(files){say('');const bad=[];for(const x of files){try{pending.push({name:x.name,...read(x.name,await x.text())})}catch(e){bad.push(x.name+': '+(typeof e==='string'?e:'could not be read.'))}}if(bad.length)say(bad.join(' '),true);showPend()}
@@ -254,7 +257,7 @@ const KN={bob:'2027 on the books',fin:'2026 final results',ly:'Last year’s boo
 const dupe=x=>x.kind==='bob'&&!x.cov&&D.snap[`${x.h}_${x.date}`]?`Replaces the ${nd(x.date)} report already saved. Change the date to keep both.`:'';
 function showPend(){const p=$('pend');p.hidden=!pending.length;p.innerHTML=!pending.length?'':'<h2 style="margin:0">Check before saving</h2>'+pending.map((x,i)=>`<div class="row"><div><b>${H[x.h].name}: ${KN[x.kind]}</b><br><span class="soft">${esc(x.note)}</span><br><span class="down" id="dup${i}">${esc(dupe(x))}</span></div>${x.kind==='fin'||x.cov?'':`<label for="pd${i}">${x.kind==='bob'?'Report date':'Bookings made through'} <input type="date" id="pd${i}" data-i="${i}" value="${x.date}"></label>`}</div>`).join('')+`<div class="act"><button class="btn main" id="sv">Save ${pending.length===1?'report':pending.length+' reports'}</button><button class="btn" id="no">Cancel</button></div>`}
 async function save(){if(!db)return say('Saving isn’t available right now. Reload the page and sign in.',true);$('sv').disabled=true;let done=0;
- try{for(const x of pending){if(x.kind==='bob'){if(x.cov){const o={...D.snap[`${x.h}_${x.date}`].days};x.cov.forEach(k=>delete o[k]);x.days={...o,...x.days}}await db.doc(`snapshots/${x.h}_${x.date}`).set({hotel:x.h,date:x.date,blocks:true,days:JSON.stringify(x.days)});st.d=x.date}
+ try{for(const x of pending){if(x.kind==='bob'){const old=snaps(x.h).filter(s=>s.date<=x.date).pop();let blocks=true;if(old){const o={...old.days};for(const k in o)if(k>=x.date&&(!x.cov||x.cov.includes(k)))delete o[k];for(const k in x.days)if(k>=x.date)o[k]=x.days[k];x.days=o;if(x.cov&&x.cov.length<=300&&old.date<x.date)blocks=old.blocks}await db.doc(`snapshots/${x.h}_${x.date}`).set({hotel:x.h,date:x.date,blocks,days:JSON.stringify(x.days)});st.d=x.date}
   if(x.kind==='fin'){const s=await db.doc('finals/'+x.h).get(),o=s.exists?JSON.parse(s.data().months):Array(12).fill(null);await db.doc('finals/'+x.h).set({months:JSON.stringify(MO.map((_,i)=>x.months[i]||o[i]||null))});const R=db.doc('calendar/occ_'+x.h),q=await R.get();await R.set({rooms:JSON.stringify({...(q.exists?JSON.parse(q.data().rooms):{}),...x.daily})})}
   if(x.kind==='ly'){const s=await db.doc('lastyear/'+x.h).get(),o=s.exists?s.data():null,m=new Map((o?JSON.parse(o.rows):[]).map(r=>[r[0],r]));x.rows.forEach(r=>m.set(r[0],r));await db.doc('lastyear/'+x.h).set({through:o&&o.through>x.date?o.through:x.date,rows:JSON.stringify([...m.values()])})}
   st.h=x.h;st.v='';done++}
