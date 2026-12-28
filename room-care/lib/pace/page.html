@@ -27,13 +27,14 @@ button,select,input{font:inherit;color:inherit;border-radius:0}button{cursor:poi
 :focus-visible{outline:2px solid var(--now);outline-offset:3px}
 .up{color:var(--good)}.down{color:var(--bad)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style></head><body><div class="bar"><div><div class="bar-top"><div class="brand"><small>Stay Santa Rosa</small><div class="brand-row"><b>2027 pace tracker</b><span class="portal-tag">Manager</span></div></div><a id="back" href="/" aria-label="Back to Room Care"><span>Back to&nbsp;</span>Room Care</a></div><div class="tabs" role="tablist" aria-label="Hotel" id="tabs"></div></div></div><main>
+</style></head><body><div class="bar"><div><div class="bar-top"><div class="brand"><small>Stay Santa Rosa</small><div class="brand-row"><b>2027 pace tracker</b><span class="portal-tag">Manager</span></div></div><a id="back" href="/" aria-label="Back to Room Care"><span>Back to&nbsp;</span>Room Care</a></div><nav class="tabs" aria-label="Pace pages" id="tabs"></nav><div id="hmenu" role="menu" hidden></div></div></div><main>
 
 <style>
 .top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
 .bar .tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
 .tabs button{border:0;background:none;padding:12px 14px;font-size:12.5px;font-weight:500;letter-spacing:var(--track-caps);text-transform:uppercase;color:var(--soft);border-bottom:2px solid transparent;white-space:nowrap}
-.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--now)}.tabs button:focus-visible{outline-offset:-3px}
+.tabs button[aria-current=page]{color:var(--ink);border-bottom-color:var(--now)}.tabs button:focus-visible{outline-offset:-3px}.tabs button[aria-haspopup]::after{content:'';display:inline-block;width:6px;height:6px;margin-left:9px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-3px) rotate(45deg)}
+#hmenu{position:fixed;z-index:20;min-width:190px;background:var(--bg);border:1px solid var(--line);border-top:3px solid var(--now);box-shadow:0 10px 26px rgba(26,26,26,.18);padding:6px 0}#hmenu button{display:block;width:100%;min-height:44px;padding:0 18px;border:0;background:none;text-align:left;font-size:16px}#hmenu button:hover,#hmenu button:focus-visible{background:var(--blush)}#hmenu button[aria-current=page]{font-weight:600;color:var(--now)}#hmenu button:focus-visible{outline-offset:-3px}
 .btn{font-size:13px;font-weight:500;letter-spacing:var(--track-caps);text-transform:uppercase;min-height:44px}
 .act{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .btn{padding:0 22px;border:1px solid var(--contrast);background:none;color:var(--contrast)}.btn:hover{background:var(--contrast);color:#fff}
@@ -83,7 +84,7 @@ table{width:100%;border-collapse:collapse;font-size:16px}th{font-weight:500;colo
 <p><b>How it counts:</b> 2027 comes from Business on the Books, which counts revenue by night stayed. Last year comes from Reservations By User, with each whole stay counted in its arrival month. Room nights with a $0 rate are left out of both years, wherever the report shows them, unless you check Include $0 rates. A stay that crosses a month end can therefore shift slightly between months. Occupancy and RevPAR use every room, including out-of-order rooms. Last year means bookings made by the same date a year earlier and not cancelled since. Those have had a year to cancel, and last year's report can't show unsold group blocks, so 2027 leads look somewhat larger than they are.</p></section>
 
 <style>
-main.cal>:not(#cal,#msg,#pend,style){display:none!important}
+main.cal>:not(#cal,#msg,#pend,style),main.bud>:not(#bud,#msg,#pend,style){display:none!important}
 #cal{display:grid;gap:28px}.calh{display:flex;flex-wrap:wrap;gap:16px;align-items:end;justify-content:space-between}
 .mons{display:flex;flex-wrap:wrap;gap:4px}.mons button{min-height:44px;min-width:52px;padding:0 12px;border:0;border-bottom:2px solid transparent;background:none;color:var(--soft);font-size:15px;font-weight:500}
 .mons button:hover{color:var(--contrast);background:var(--blush)}.mons button[aria-pressed=true]{color:var(--contrast);border-color:var(--now);background:var(--card)}
@@ -116,6 +117,19 @@ dialog form{display:grid;gap:14px}dialog label{display:grid;gap:4px;font-size:15
 <label class="ck" for="ec"><input type="checkbox" id="ec">Date not confirmed</label>
 <p class="down" id="eerr" role="alert" hidden></p>
 <div class="act"><button class="btn main" id="evsave" type="submit">Save</button><button class="btn" id="evno" type="button">Cancel</button><button class="x" id="evdel" type="button">Delete</button></div></form></dialog>
+</section>
+<style>
+#bud{display:grid;gap:36px}#bud .mons{margin-bottom:14px}#bud td.bar{width:22%;min-width:120px}#bud td.bar i{display:block;height:10px;background:var(--base-2);position:relative}#bud td.bar i::after{content:'';position:absolute;inset:0 auto 0 0;width:var(--w);background:var(--now)}
+#bud .tot td{font-weight:600;border-top:1px solid var(--contrast);border-bottom:1px solid var(--contrast)}#bud .sub td{font-weight:400;color:var(--soft)}#bge table{font-size:15px}#bge th,#bge td{padding:6px 4px}#bge input{width:92px;min-height:40px;border:1px solid var(--line);background:var(--bg);padding:0 8px;text-align:right;font-size:16px}#bge input:focus{border-color:var(--now)}#bge input[aria-invalid=true]{border-color:var(--bad)}#bge td:first-child{position:sticky;left:0;background:var(--bg);z-index:1;padding-right:12px}
+@media(max-width:760px){#bud .bar{display:none}}
+</style>
+<section id="bud" hidden>
+<div class="calh"><div><h1 id="bh"></h1><p class="soft" id="bs" style="margin-top:10px"></p></div><div class="act"><button class="btn" id="badd">Add report</button><button class="btn main" id="bedit">Edit budget</button></div></div>
+<div id="bge" hidden></div>
+<div id="bview" style="display:grid;gap:36px">
+<section><h2>By revenue item</h2><div class="mons" role="group" aria-label="Choose a period" id="bmons"></div><div class="scroll"><table id="bt1"></table></div></section>
+<section><div class="calh" style="margin-bottom:14px"><h2 style="margin:0">Month by month</h2><label for="bitem" style="display:flex;gap:10px;align-items:center"><span class="soft">Item</span><select id="bitem"></select></label></div><div class="scroll"><table id="bt2"></table></div></section>
+<p class="soft" id="bnote" style="font-size:15px"></p></div>
 </section>
 </main>
 
@@ -152,7 +166,7 @@ const M={
  rev:{n:'Revenue',g:o=>o.rev,f:v=>usd(v)},rn:{n:'Room nights',g:o=>o.rn,f:v=>Math.round(v).toLocaleString('en-US')},
  adr:{n:'ADR',g:o=>o.rn?o.rev/o.rn:0,f:v=>usd(v,2)},occ:{n:'Occupancy',g:o=>o.rn/o.cap*100,f:v=>v.toFixed(1)+'%',pt:1},revpar:{n:'RevPAR',g:o=>o.rev/o.cap,f:v=>usd(v,2)}};
 const st={h:'arthouse',m:'rev',d:null,v:'',mo:0},D={snap:{},ly:{},fin:{},set:{}};let db=null,dl=null,pending=[],loaded=false;
-try{const p=JSON.parse(localStorage.getItem('pace-view')||'{}');if(H[p.h])st.h=p.h;if(M[p.m])st.m=p.m;if(p.v==='cal')st.v='cal';if(p.mo>=0&&p.mo<=12)st.mo=p.mo}catch(e){}
+try{const p=JSON.parse(localStorage.getItem('pace-view')||'{}');if(H[p.h])st.h=p.h;if(M[p.m])st.m=p.m;if(p.v==='cal'||p.v==='bud')st.v=p.v;if(p.mo>=0&&p.mo<=12)st.mo=p.mo}catch(e){}
 const keep=()=>{try{localStorage.setItem('pace-view',JSON.stringify({h:st.h,m:st.m,v:st.v,mo:st.mo}))}catch(e){}};
 const say=(t,bad)=>{$('msg').hidden=!t;$('msg').textContent=t||'';$('msg').className=bad?'down':''};
 const f=(k,v)=>v==null||!isFinite(v)?'n/a':M[k].f(v);
@@ -181,8 +195,9 @@ function title(c,T,L){const d=L?T.rev-L.rev:0,nm=H[st.h].name;
  return[a,b]}
 
 function draw(){
- const tab=st.v||st.h;$('tabs').innerHTML=[...Object.keys(H).map(k=>[k,H[k].name]),['cal','Calendar']].map(([k,n])=>`<button role="tab" data-h="${k}" aria-selected="${k===tab}" tabindex="${k===tab?0:-1}">${n}</button>`).join('');
- document.querySelector('main').classList.toggle('cal',!!st.v);$('cal').hidden=!st.v;if(st.v)cal();
+ const isC=st.v==='cal',isB=st.v==='bud',open=!$('hmenu').hidden&&$('hmenu').dataset.for;
+ $('tabs').innerHTML=Object.keys(H).map(k=>`<button data-h="${k}" aria-haspopup="menu" aria-expanded="${open===k}"${!isC&&k===st.h?' aria-current="page"':''}>${H[k].name}</button>`).join('')+`<button data-h="cal"${isC?' aria-current="page"':''}>Calendar</button>`;
+ document.querySelector('main').classList.toggle('cal',isC);document.querySelector('main').classList.toggle('bud',isB);$('cal').hidden=!isC;$('bud').hidden=!isB;if(isC)cal();if(isB)bud();
  const c=ctx();for(const i of['exp','pdf','asof'])$(i).disabled=!c;
  if(!c){$('head').textContent=loaded?`No 2027 report for ${H[st.h].name} yet`:'Loading your reports…';$('sub').textContent=loaded?'Add a Business on the Books export to start.':'';for(const i of['figs','ch','tb','watch','ln','hist','asof'])$(i).innerHTML='';$('ct').textContent='';return}
  st.d=c.s.date;$('asof').innerHTML=c.all.slice().reverse().map(x=>`<option value="${esc(x.date)}"${x===c.s?' selected':''}>${nd(x.date)}</option>`).join('');
@@ -252,7 +267,7 @@ function read(name,text){let R=csv(text),gen=null;
   if(!rows.length||first>`${LY}-01-31`)throw`${rows.length?`This only has 2026 arrivals from ${nd(first)} on`:'This has no 2026 arrivals'}, so it can’t update last year’s side of the comparison. Export Reservations By User with arrivals starting 01/01/2026. Anything it lists for 2027 or 2028 is ignored.`;
   return{kind:'ly',h:ah?'arthouse':'hotele',rows,date:thr,note:`${rows.length} reservations arriving in 2026, names removed`}}
  throw'This isn’t a Business on the Books or Reservations By User CSV.'}
-async function take(files){say('');const bad=[];for(const x of files){try{pending.push({name:x.name,...read(x.name,await x.text())})}catch(e){bad.push(x.name+': '+(typeof e==='string'?e:'could not be read.'))}}if(bad.length)say(bad.join(' '),true);showPend()}
+async function take(files){say('');const bad=[];for(const x of files){try{const t0=await x.text();if(/^\uFEFF?(?:.*\r?\n){0,3}"?charge group"?,"?charge type/i.test(t0)){const r=await budApi({text:t0});bad.ok=(bad.ok||[]).concat(r.message);await budLoad();continue}pending.push({name:x.name,...read(x.name,await x.text())})}catch(e){bad.push(x.name+': '+(typeof e==='string'?e:'could not be read.'))}}if(bad.length||bad.ok)say([...(bad.ok||[]),...bad].join(' '),!!bad.length);showPend()}
 const KN={bob:'2027 on the books',fin:'2026 final results',ly:'Last year’s bookings'};
 const dupe=x=>x.kind==='bob'&&!x.cov&&D.snap[`${x.h}_${x.date}`]?`Replaces the ${nd(x.date)} report already saved. Change the date to keep both.`:'';
 function showPend(){const p=$('pend');p.hidden=!pending.length;p.innerHTML=!pending.length?'':'<h2 style="margin:0">Check before saving</h2>'+pending.map((x,i)=>`<div class="row"><div><b>${H[x.h].name}: ${KN[x.kind]}</b><br><span class="soft">${esc(x.note)}</span><br><span class="down" id="dup${i}">${esc(dupe(x))}</span></div>${x.kind==='fin'||x.cov?'':`<label for="pd${i}">${x.kind==='bob'?'Report date':'Bookings made through'} <input type="date" id="pd${i}" data-i="${i}" value="${x.date}"></label>`}</div>`).join('')+`<div class="act"><button class="btn main" id="sv">Save ${pending.length===1?'report':pending.length+' reports'}</button><button class="btn" id="no">Cancel</button></div>`}
@@ -265,10 +280,65 @@ async function save(){if(!db)return say('Saving isn’t available right now. Rel
  showPend();draw()}
 
 document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
- if(b.dataset.h){const t=b.dataset.h;if(t==='cal')st.v='cal';else{if(t!==st.h)st.d=null;st.h=t;st.v=''}keep();draw();document.querySelector(`[data-h=${t}]`).focus({preventScroll:true})}else if(b.dataset.mo){st.mo=+b.dataset.mo;keep();cal();document.querySelector(`[data-mo="${st.mo}"]`).focus({preventScroll:true})}else if(b.dataset.ev)evOpen(b.dataset.ev);else if(b.dataset.gc!=null)tipOn(b);else if(b.dataset.rg){if(b.textContent==='Remove'){b.textContent='Confirm remove';return}try{const R=db.doc('calendar/groups'),s=await R.get();await R.set({...s.data(),items:JSON.stringify(JSON.parse(s.data().items).filter(x=>x.id!==b.dataset.rg))})}catch(x){say('Couldn’t remove that group.',true)}}else if(b.id==='icsb')tsSync(true);else if(b.dataset.gone){if(b.textContent==='Remove'){b.textContent='Confirm remove';return}try{const R=db.doc('calendar/tripleseat'),s=await R.get();await R.set({...s.data(),items:JSON.stringify(JSON.parse(s.data().items).filter(x=>x.id!==b.dataset.gone))})}catch(x){say('Couldn’t remove that entry.',true)}}else if(b.id==='evadd')evOpen();else if(b.id==='evno')$('evd').close();else if(b.id==='evdel'){if(b.textContent==='Delete'){b.textContent='Confirm delete';return}evWrite(a=>a.filter(x=>x.id!==evId))}else if(b.dataset.m){st.m=b.dataset.m;keep();draw();document.querySelector(`[data-m="${st.m}"]`).focus()}
+ if(b.dataset.h==='cal'){if(!leaveOk())return;menuOff();st.v='cal';keep();draw();document.querySelector('[data-h=cal]').focus({preventScroll:true})}else if(b.dataset.h)menu(b);else if(b.dataset.go!=null){const h=$('hmenu').dataset.for;if(!leaveOk())return;if(h!==st.h)st.d=null;st.h=h;st.v=b.dataset.go;menuOff();keep();draw();document.querySelector(`[data-h=${h}]`).focus({preventScroll:true});scrollTo(0,0)}else if(b.dataset.bm){B.mo=+b.dataset.bm;bud();document.querySelector(`[data-bm="${B.mo}"]`).focus({preventScroll:true})}else if(b.id==='badd')$('file').click();else if(b.id==='bedit')budEdit();else if(b.id==='bno'){B.edit=null;bud()}else if(b.id==='bsave')budSave();else if(b.dataset.mo){st.mo=+b.dataset.mo;keep();cal();document.querySelector(`[data-mo="${st.mo}"]`).focus({preventScroll:true})}else if(b.dataset.ev)evOpen(b.dataset.ev);else if(b.dataset.gc!=null)tipOn(b);else if(b.dataset.rg){if(b.textContent==='Remove'){b.textContent='Confirm remove';return}try{const R=db.doc('calendar/groups'),s=await R.get();await R.set({...s.data(),items:JSON.stringify(JSON.parse(s.data().items).filter(x=>x.id!==b.dataset.rg))})}catch(x){say('Couldn’t remove that group.',true)}}else if(b.id==='icsb')tsSync(true);else if(b.dataset.gone){if(b.textContent==='Remove'){b.textContent='Confirm remove';return}try{const R=db.doc('calendar/tripleseat'),s=await R.get();await R.set({...s.data(),items:JSON.stringify(JSON.parse(s.data().items).filter(x=>x.id!==b.dataset.gone))})}catch(x){say('Couldn’t remove that entry.',true)}}else if(b.id==='evadd')evOpen();else if(b.id==='evno')$('evd').close();else if(b.id==='evdel'){if(b.textContent==='Delete'){b.textContent='Confirm delete';return}evWrite(a=>a.filter(x=>x.id!==evId))}else if(b.dataset.m){st.m=b.dataset.m;keep();draw();document.querySelector(`[data-m="${st.m}"]`).focus()}
  else if(b.id==='add')$('file').click();else if(b.id==='no'){pending=[];showPend()}else if(b.id==='sv')save();else if(b.id==='exp')out();else if(b.id==='pdf')pdf(b);
  else if(b.dataset.del){if(b.textContent==='Remove'){b.textContent='Confirm remove';return}try{await db.doc(`snapshots/${st.h}_${b.dataset.del}`).delete();st.d=null;say('Removed.')}catch(x){say('Couldn’t remove that report.',true)}}});
-$('tabs').onkeydown=e=>{if(!/^Arrow(Left|Right)$/.test(e.key))return;const k=[...Object.keys(H),'cal'];e.preventDefault();$('tabs').querySelector(`[data-h=${k[(k.indexOf(st.v||st.h)+(e.key==='ArrowLeft'?2:1))%3]}]`).click()};
+
+// hotel menus: Pace or Budget
+function menuOff(){$('hmenu').hidden=true;document.querySelectorAll('#tabs [aria-expanded]').forEach(x=>x.setAttribute('aria-expanded','false'))}
+function menu(b){const m=$('hmenu'),h=b.dataset.h;if(!m.hidden&&m.dataset.for===h)return menuOff();menuOff();m.dataset.for=h;m.setAttribute('aria-label',H[h].name);
+ m.innerHTML=[['','Pace'],['bud','Budget']].map(([v,n])=>`<button role="menuitem" data-go="${v}"${st.h===h&&st.v===v?' aria-current="page"':''}>${n}</button>`).join('');m.hidden=false;b.setAttribute('aria-expanded','true');
+ const r=b.getBoundingClientRect();m.style.top=r.bottom+'px';m.style.left=Math.max(8,Math.min(r.left,innerWidth-m.offsetWidth-8))+'px';m.firstChild.focus({preventScroll:true})}
+document.addEventListener('click',e=>{if(!$('hmenu').hidden&&!e.target.closest('#hmenu,#tabs'))menuOff()});
+addEventListener('resize',menuOff);
+$('hmenu').onkeydown=e=>{const a=[...$('hmenu').children],i=a.indexOf(document.activeElement);if(e.key==='Escape'||e.key==='Tab'){const h=$('hmenu').dataset.for;menuOff();if(e.key==='Escape')document.querySelector(`[data-h=${h}]`).focus()}else if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();a[(i+(e.key==='ArrowDown'?1:a.length-1))%a.length].focus()}};
+
+// budget: rooms come from what's on the books, everything else from the daily revenue report
+const RR='Rooms Revenue',RN='Room nights',B={budget:{},earned:{},days:{},mo:0,item:RR,edit:null,ready:false,err:''};
+async function budApi(b){const r=await fetch('/api/pace/budget',b?{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}:{credentials:'same-origin'}),j=await r.json().catch(()=>({}));if(r.status===401){location.href='/login';throw'Please sign in again.'}if(!r.ok)throw j.error||'Something went wrong. Try again.';return j}
+async function budLoad(){try{const j=await budApi(),grid=l=>{const o={};for(const[h,n,m,v]of l){((o[h]??={})[n]??=Array(12).fill(null))[m-1]=+v}return o};B.budget=grid(j.budget);B.earned=grid(j.earned);B.days=j.days;B.err=''}catch(e){B.err=typeof e==='string'?e:'The budget couldn’t be loaded. Reload the page.'}B.ready=true;if(st.v==='bud'&&!B.edit)bud()}
+const leaveOk=()=>{if(!B.edit)return true;if(!confirm('Leave without saving the budget?'))return false;B.edit=null;return true};
+const bItems=h=>{const s=new Set([RR,'Food & Beverage Revenue','Parking','Misc',...Object.keys(B.earned[h]||{}),...Object.keys(B.budget[h]||{})]);s.delete(RN);return[...s]};
+const bAdd=(a,m)=>{if(!a)return null;const v=(m?[a[m-1]]:a).filter(x=>x!=null);return v.length?v.reduce((p,x)=>p+x,0):null};
+// what's booked or earned for one item: 12 months
+function bGot(h,n){if(n===RR||n===RN){const all=snaps(h),s=all[all.length-1];if(!s)return Array(12).fill(null);inPdf=true;let o;try{o=now(s)}finally{inPdf=false}return o.map(x=>n===RR?x.rev:x.rn)}return(B.earned[h]||{})[n]||Array(12).fill(null)}
+const pct=(a,b)=>b>0?Math.round((a||0)/b*100)+'%':'n/a',cash=v=>v==null?'<span class="soft">n/a</span>':usd(v);
+const gapOf=(a,b,f=usd)=>{if(b==null)return'<span class="soft">no budget</span>';const d=(a||0)-b;return Math.abs(d)<.5?'on budget':`<span class="${d>0?'up':''}">${d>0?f(d)+' over':f(-d)+' to go'}</span>`};
+const barOf=(a,b)=>`<td class="bar" aria-hidden="true"><i style="--w:${b>0?Math.max(0,Math.min(100,(a||0)/b*100)):0}%"></i></td>`;
+function bud(){const h=st.h,nm=H[h].name;$('bedit').hidden=!!B.edit||!!B.err||!B.ready;$('bge').hidden=!B.edit;$('bview').hidden=!!B.edit||!!B.err||!B.ready||!loaded;
+ if(!B.ready||!loaded){$('bh').textContent='Loading the budget…';$('bs').textContent='';return}
+ if(B.err){$('bh').textContent=nm+' budget';$('bs').textContent=B.err;return}
+ if(B.edit){$('bh').textContent=`${nm}: 2027 budget`;$('bs').textContent='Type each month, or copy a block of cells from Excel and paste it into the first box.';return}
+ const I=bItems(h),bg=B.budget[h]||{},m=B.mo,when=m?MO[m-1]:'2027',yr=bAdd(bg[RR]),got=bAdd(bGot(h,RR)),all=snaps(h),s=all[all.length-1];
+ $('bh').textContent=yr?`${nm} has ${pct(got,yr)} of its 2027 room budget on the books`:`${nm} has no 2027 budget yet`;
+ $('bs').textContent=yr?`${usd(got)} of ${usd(yr)}, as of ${s?nd(s.date):'the last report'}.`:'Press Edit budget to add it.';
+ $('bmons').innerHTML=['Year',...MO].map((n,i)=>`<button data-bm="${i}" aria-pressed="${i===m}">${n}</button>`).join('');
+ const rows=I.map(n=>[n,bAdd(bg[n],m),bAdd(bGot(h,n),m)]),tb=rows.some(r=>r[1]!=null)?rows.reduce((a,r)=>a+(r[1]||0),0):null,tg=rows.reduce((a,r)=>a+(r[2]||0),0);
+ const line=(n,b,g)=>`<tr><td>${esc(n)}</td><td>${cash(b)}</td><td>${usd(g||0)}</td><td>${gapOf(g,b)}</td><td>${pct(g,b)}</td>${barOf(g,b)}</tr>`;
+ const nb=bAdd(bg[RN],m),ng=bAdd(bGot(h,RN),m)||0,rb=rows[0][1],rg=rows[0][2]||0,cap=H[h].rooms*(m?dim(TY,m):365),cnt=v=>Math.round(v).toLocaleString('en-US');
+ const stat=(n,b,g,f,d)=>`<tr class="sub"><td>${n}</td><td>${b==null||!isFinite(b)?'n/a':f(b)}</td><td>${isFinite(g)?f(g):'n/a'}</td><td>${b==null||!isFinite(b)||!isFinite(g)?'':d(g-b)}</td><td></td><td class="bar"></td></tr>`,sg=f=>d=>(d>=0?'+':'−')+f(Math.abs(d));
+ $('bt1').innerHTML=`<thead><tr><th>${when}</th><th>Budget</th><th>Booked or earned</th><th>Difference</th><th>Reached</th><th class="bar"></th></tr></thead><tbody>${rows.map(r=>line(...r)).join('')}</tbody><tbody class="tot">${line('Total',tb,tg)}</tbody><tbody>${stat(RN,nb,ng,cnt,sg(cnt))}${stat('ADR',nb&&rb!=null?rb/nb:null,ng?rg/ng:NaN,v=>usd(v,2),sg(v=>usd(v,2)))}${stat('Occupancy',nb==null?null:nb/cap*100,ng/cap*100,v=>v.toFixed(1)+'%',sg(v=>v.toFixed(1)+' pts'))}</tbody>`;
+ const L=['Total',...I];if(!L.includes(B.item))B.item=RR;$('bitem').innerHTML=L.map(n=>`<option${n===B.item?' selected':''}>${esc(n)}</option>`).join('');
+ const col=(src,i)=>B.item==='Total'?(()=>{const v=I.map(n=>src(n)?.[i]).filter(x=>x!=null);return v.length?v.reduce((a,x)=>a+x,0):null})():src(B.item)?.[i]??null,G=Object.fromEntries(I.map(n=>[n,bGot(h,n)]));
+ const M2=MO.map((n,i)=>[n,col(k=>bg[k],i),col(k=>G[k],i)]);const y2=[1,2].map(k=>{const v=M2.map(r=>r[k]).filter(x=>x!=null);return v.length?v.reduce((a,x)=>a+x,0):null});
+ const word=B.item===RR?'On the books':B.item==='Total'?'Booked or earned':'Earned';
+ $('bt2').innerHTML=`<thead><tr><th>Month</th><th>Budget</th><th>${word}</th><th>Difference</th><th>Reached</th><th class="bar"></th></tr></thead><tbody>${M2.map(r=>line(...r)).join('')}</tbody><tfoot>${line('Year',...y2)}</tfoot>`;
+ const y=loc(new Date(Date.now()-(new Date().getHours()<8?2:1)*864e5)),have=new Set(B.days[h]||[]),miss=[];for(let d=new Date(TY,0,1);loc(d)<=y&&d.getFullYear()===TY;d.setDate(d.getDate()+1))if(!have.has(loc(d)))miss.push(loc(d));
+ $('bnote').innerHTML=(miss.length?`<b class="down">Revenue is missing for ${miss.length===1?nd(miss[0]):`${miss.length} days, starting ${nd(miss[0])}`}.</b> Every item except rooms is short by those days. `:'')+`Rooms are everything on the books for 2027, without unsold group rooms. Every other item is what’s been earned so far, from the daily revenue report${y<TY+'-01-01'?', starting with Jan 1':''}. Taxes and payments aren’t counted.`}
+function budEdit(){const h=st.h,bg=B.budget[h]||{};B.edit={h,items:Object.fromEntries([...bItems(h),RN].map(n=>[n,[...(bg[n]||Array(12).fill(null))].map(v=>v==null?'':String(v))]))};
+ $('bge').innerHTML=`<div class="scroll"><table><thead><tr><th>Item</th>${MO.map(m=>`<th>${m}</th>`).join('')}<th>Year</th></tr></thead><tbody>${Object.keys(B.edit.items).map((n,r)=>`<tr><td>${esc(n)}</td>${MO.map((m,c)=>`<td><input inputmode="decimal" autocomplete="off" data-r="${r}" data-c="${c}" aria-label="${esc(n)}, ${m}" value="${esc(B.edit.items[n][c])}"></td>`).join('')}<td id="by${r}"></td></tr>`).join('')}</tbody></table></div><p class="soft" style="margin:12px 0">Room nights is optional. It adds budgeted ADR and occupancy.</p><div class="act"><button class="btn main" id="bsave">Save budget</button><button class="btn" id="bno">Cancel</button></div>`;
+ Object.keys(B.edit.items).forEach((_,r)=>budSum(r));bud();$('bge').querySelector('input').focus()}
+const bNum=t=>{const s=String(t).replace(/[$,\s]/g,'');if(s===''||s==='-'||s==='–')return null;const v=Number(s);return Number.isFinite(v)&&v>=0?v:NaN};
+function budSum(r){const n=Object.keys(B.edit.items)[r],v=B.edit.items[n].map(bNum).filter(x=>x!=null&&!isNaN(x)).reduce((a,x)=>a+x,0);$('by'+r).textContent=n===RN?Math.round(v).toLocaleString('en-US'):usd(v)}
+const budSet=(el,v)=>{el.value=v;B.edit.items[Object.keys(B.edit.items)[+el.dataset.r]][+el.dataset.c]=v;el.setAttribute('aria-invalid',Number.isNaN(bNum(v)));budSum(+el.dataset.r)};
+$('bge').oninput=e=>{if(e.target.dataset.r!=null)budSet(e.target,e.target.value)};
+$('bge').onpaste=e=>{const el=e.target;if(el.dataset.r==null)return;const t=e.clipboardData.getData('text');if(!/[\t\n]/.test(t.trim()))return;e.preventDefault();t.replace(/\r/g,'').replace(/\n$/,'').split('\n').forEach((l,i)=>l.split('\t').forEach((v,j)=>{const x=$('bge').querySelector(`[data-r="${+el.dataset.r+i}"][data-c="${+el.dataset.c+j}"]`);if(x)budSet(x,v.trim())}))};
+async function budSave(){const E=B.edit,out={};for(const n in E.items){const v=E.items[n].map(bNum);if(v.some(Number.isNaN)){say(`Check ${n}. One of its months isn’t a number.`,true);$('bge').querySelector('[aria-invalid=true]')?.focus();return}if(v.some(x=>x!=null))out[n]=v}
+ $('bsave').disabled=true;try{await budApi({hotel:E.h,items:out});B.edit=null;await budLoad();say('Budget saved.');scrollTo(0,0)}catch(e){say(typeof e==='string'?e:'Couldn’t save the budget. Try again.',true);if($('bsave'))$('bsave').disabled=false}}
+$('bitem').onchange=e=>{B.item=e.target.value;bud();$('bitem').focus()};
+addEventListener('beforeunload',e=>{if(B.edit)e.preventDefault()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&B.ready&&!B.edit)budLoad()});
+budLoad();
 $('file').onchange=e=>{take([...e.target.files]);e.target.value=''};
 $('asof').onchange=e=>{st.d=e.target.value;draw()};$('blk').onchange=$('zer').onchange=$('tst').onchange=draw;
 document.addEventListener('change',e=>{if(e.target.dataset.i!=null&&e.target.value){const i=e.target.dataset.i;pending[i].date=e.target.value;$('dup'+i).textContent=dupe(pending[i])}});

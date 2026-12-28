@@ -3,6 +3,8 @@ import { db, q } from '@/lib/db';
 import { json, fail } from '@/lib/session';
 import { isBob, readBob, mergeBob } from '@/lib/pace/bob';
 import { isForecast } from '@/lib/forecast';
+import { isRevenue } from '@/lib/pace/revenue';
+import { importRevenue } from '@/lib/pace/importRevenue';
 import { isManagerReport } from '@/lib/managerReport';
 import { importForecast, importManagerReport, localDay, roomLists } from '@/lib/importForecast';
 import { isRoomStatus, readRoomStatus } from '@/lib/roomStatus';
@@ -84,6 +86,7 @@ export async function POST(req) {
     const at = new Date(mail.created_at || Date.now()).toISOString();
     if (isForecast(text)) { await importForecast(text, at, filename); return json({ ok: true }); }
     if (isManagerReport(text)) { await importManagerReport(text, at); return json({ ok: true }); }
+    if (isRevenue(text)) { await importRevenue(text); return json({ ok: true }); }
     if (!isBob(text)) {
       if (!isRoomStatus(text)) { console.warn('unknown report', outline(text)); throw held('The file isn’t a report this app reads.'); }
       await importRooms(text, at);
