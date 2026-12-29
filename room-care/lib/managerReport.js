@@ -1,4 +1,4 @@
-// Reads a Stayntouch Manager Daily Report CSV. Only today's arrivals, departures and occupancy are used; revenue, groups and events are ignored.
+// Reads a Stayntouch Manager Daily Report CSV. Only the Today column's arrivals, departures and occupancy are used, for the date on the file; revenue, groups and events are ignored.
 import { csv, held } from './csv';
 
 const norm = s => String(s || '').toUpperCase().replace(/\s+/g, ' ').trim();
@@ -12,7 +12,10 @@ export const isManagerReport = text => { const R = csv(text).slice(0, 60); retur
 export function readManagerReport(text, hotels, today) {
   const R = csv(text), h = R.findIndex(r => norm(r[0]) === 'DATE'), night = String(R[h + 1]?.[0] || '').trim();
   if (h < 0 || !/^\d{4}-\d{2}-\d{2}$/.test(night)) throw held('The manager report has no date.');
-  if (night !== today) throw held(`This manager report is for ${night}. Only today’s is used.`);
+  // Stayntouch sends it after midnight, before the night audit moves the business date, so the file is usually dated yesterday.
+  // Its numbers belong to the date printed on it: today's or yesterday's file is saved to that night, anything older is turned away.
+  const yesterday = new Date(Date.parse(`${today}T12:00:00Z`) - 864e5).toISOString().slice(0, 10);
+  if (night !== today && night !== yesterday) throw held(`This manager report is for ${night}. Only today’s or yesterday’s is used.`);
   const value = (section, label, col) => {
     const s = find(R, section), c = s >= 0 ? R[s].findIndex(x => norm(x) === col) : -1;
     if (c < 0) return null;
